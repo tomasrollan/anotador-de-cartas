@@ -170,6 +170,13 @@ html[data-tema="pizarron"] .ccard.solo1 .cstamp{color:var(--red);border-color:va
 .rep small{font-size:max(calc(19*var(--u)),14.5px)}
 .rep .mazo{width:calc(24*var(--u));height:calc(28*var(--u));margin:0}
 .rep:active{background:rgba(255,233,122,.4)}
+.ayuda{position:absolute;z-index:2;top:calc(calc(-3*var(--u)) + env(safe-area-inset-top));right:calc(12*var(--u));width:calc(40*var(--u));height:calc(40*var(--u));display:inline-flex;align-items:center;justify-content:center;border:calc(2.5*var(--u)) solid var(--sobre);border-radius:50%;background:var(--fluo);color:var(--sobre);font-weight:700;font-size:calc(28*var(--u));line-height:1;transform:rotate(7deg);box-shadow:0 calc(2*var(--u)) calc(4*var(--u)) rgba(0,0,0,.3)}
+.ayuda::after{content:"";position:absolute;inset:calc(-7*var(--u))}
+.hsec{display:flex;justify-content:space-between;align-items:center;gap:calc(8*var(--u));width:100%;min-height:calc(50*var(--u));border:0;background:none;color:var(--ink);font-size:calc(28*var(--u));text-align:left;padding:0}
+.hlist{margin:0 0 calc(8*var(--u));padding:0 0 0 calc(22*var(--u));font-size:calc(23*var(--u));line-height:1.22;color:var(--ink)}
+.hlist li{margin:calc(5*var(--u)) 0}
+.hlist li::marker{color:var(--red);content:"– "}
+.tbig .mazo{width:calc(88*var(--u));height:calc(102*var(--u));margin:0}
 /* tablero y controles: uno debajo del otro en teléfonos, lado a lado en pantallas anchas */
 .lay,.solo{flex:1;display:flex;flex-direction:column;gap:calc(12*var(--u));min-width:0}
 .board,.ctl{display:flex;flex-direction:column;gap:calc(12*var(--u));min-width:0}
@@ -643,6 +650,42 @@ function vStats() {
     '<div class="aviso">' + (view.msg ? esc(view.msg) : (S.club ? 'El club se guarda en internet y en cada teléfono. La copia es un respaldo aparte.' : 'Todo se guarda en este teléfono. La copia sirve para pasarlo a otro o no perderlo.')) + '</div></div></div>';
 }
 
+// ---------- presentación de la primera vez y ayuda ----------
+const HELP = [
+  { k: 'inicio', t: 'Lo básico', li: ['Elegí un juego, cargá quiénes juegan y tocá «repartir y anotar».', 'Todo se guarda solo. Si cerrás la app, la partida sigue donde la dejaste y aparece como «en curso».', '«deshacer» vuelve atrás la última anotación, todas las veces que haga falta.', '«partida nueva» empieza de cero; si hay una partida empezada, primero pregunta.', 'Mientras se juega, la pantalla no se apaga.'] },
+  { k: 'reparte', t: 'Quién reparte', li: ['La tira roja con el mazo dice a quién le toca repartir, y un mazo chiquito marca su nombre en el tablero.', 'En escoba, estratega, chinchón y chancho pasa solo al cerrar cada mano.', 'En el truco, tocá la tira al terminar cada mano para pasar el mazo.', 'Si arrancó mal, tocá la tira hasta llegar al que corresponde.'] },
+  { k: 'truco', t: 'Truco', li: ['Al armar, elegí si son 2, 4 o 6 y anotá quién va en cada equipo.', 'Para sumar, tocá el lado del equipo. Suma 1; para otro valor, elegí antes el número.', '«falta envido»: en las malas vale la partida; en las buenas, lo que le falta al que va ganando.', '«pica pica»: los puntos se juntan aparte y al cerrar se suma la diferencia (o todo, si elegís «sin»).', 'Se juega a 15, o a 30 con malas y buenas.'] },
+  { k: 'escoba', t: 'Escoba de 15', li: ['En cada mano, tocá quién se lleva cada punto: cartas, oros, siete de oro y setenta.', 'Escobas: cada toque suma una. Para corregir, tocá «restar».', '«cerrar la mano y sumar» pasa los puntos a la columna de cada uno.', 'Con cuatro jugadores se puede jugar «en parejas».'] },
+  { k: 'estratega', t: 'Estratega', li: ['Paso 1: cada uno dice cuántas manos pide. Paso 2: se anota cuántas hizo.', 'El que cumple suma 10 más las manos que hizo; el que no cumple, solo las manos que hizo.', 'No deja cerrar la ronda si las manos hechas no suman las cartas repartidas.'] },
+  { k: 'chinchon', t: 'Chinchón', li: ['Al terminar cada mano, escribí con cuánto quedó cada uno. «−10» es para el que cortó.', 'La tecla «siguiente» del teclado pasa al próximo jugador.', 'El que llega al tope queda afuera; gana el último que queda.'] },
+  { k: 'chancho', t: 'Chancho', li: ['Tocá «perdió» en el que pierde la mano: suma una letra.', 'El que completa CHANCHO queda afuera; gana el último que queda.'] },
+  { k: 'palitos', t: 'Palitos libres', li: ['Para anotar cualquier cosa con rayitas de a cinco, sin reglas ni final.'] },
+  { k: 'jugadores', t: 'Jugadores', li: ['Es la lista de nombres para elegir al armar una partida, sin tener que escribirlos.', 'Los nombres nuevos que escribas en una partida se agregan solos.', 'Cada club tiene su propia lista.'] },
+  { k: 'clubes', t: 'Clubes y ranking', li: ['Un club es un ranking compartido: todos anotan y ven lo mismo desde su teléfono.', '«crear un club» te da un código de 8 letras. Pasalo con «invitar amigos» o «copiar código».', 'Para entrar a uno, tocá «tengo un código». La primera vez te pide tu nombre; cada nombre lo usa una sola persona.', 'Podés estar en varios clubes. Al abrir uno queda con el sello «anotando acá»: las partidas que terminen se anotan ahí.', '«Solo este teléfono» es para jugar sin compartir.', 'El ranking muestra el podio, partidas jugadas y ganadas, porcentaje y rachas. Solo cuentan las partidas que llegan al final.', 'No hay contraseñas: quien tiene el código puede ver, anotar y borrar. Pasalo solo al grupo.'] },
+  { k: 'app', t: 'Instalar, sin conexión y copias', li: ['Funciona sin conexión; lo del club sube cuando vuelve la señal.', 'Se actualiza sola al abrirla.', 'Para tenerla como app, usá «instalar» o el menú del navegador, «Agregar a inicio».', '«escribir en» cambia entre hoja y pizarrón.', 'Dentro de cada club, «guardar copia» baja un archivo de respaldo y «cargar copia» lo suma.'] }
+];
+const TOUR = [
+  { t: '¡Bienvenido!', p: 'Un cuaderno para anotar el truco, la escoba, el estratega, el chinchón y el chancho. Elegí un juego, cargá quiénes juegan y listo.', art: () => '<svg class="sq" style="width:' + u(104) + ';height:' + u(104) + '" viewBox="0 0 50 50" aria-hidden="true">' + SQ.map((d) => '<path d="' + d + '"/>').join('') + '</svg>' },
+  { t: 'Anotar es tocar', p: 'En el truco tocás el lado que suma. En los demás juegos cerrás cada mano con un botón. «deshacer» vuelve atrás, todo se guarda solo y la tira roja avisa quién reparte.', art: () => '<span class="tbig">' + MAZO + '</span>' },
+  { t: 'El ranking', p: 'Cada partida que termina se guarda con su ganador. Vas a ver quién va primero, cuántas ganó cada uno y quién viene de racha.', art: () => '<svg class="corona" style="width:' + u(132) + ';height:' + u(76) + '" viewBox="0 0 60 34" aria-hidden="true"><path d="M7 30L4 9l14 11L30 3l12 17L56 9l-3 21Z"/></svg>' },
+  { t: 'Clubes de amigos', p: 'Creá un club y pasá el código: todos anotan y ven el mismo ranking desde su teléfono. Podés estar en varios a la vez.', art: () => '<span class="row" style="gap:' + u(10) + '">' + ['B', 'Q', 'F'].map((l, i) => '<span style="transform:rotate(' + (i - 1) * 7 + 'deg)">' + badge(l, CLUBC[i], 72) + '</span>').join('') + '</span>' },
+  { t: 'La ayuda, siempre a mano', p: 'Tocá el «?» de arriba a la derecha en cualquier pantalla para ver cómo funciona cada cosa. La app anda sin conexión y se actualiza sola.', art: () => '<span class="ayuda" style="position:static;width:' + u(96) + ';height:' + u(96) + ';font-size:' + u(64) + '">?</span>' }
+];
+let tourAt = -1, helpPrev = null;
+function vTour() {
+  const s = TOUR[tourAt], fin = tourAt === TOUR.length - 1;
+  return '<div class="solo" style="text-align:center"><div class="row between"><div class="gris b">Anotador de cartas</div><div class="gris" style="font-size:' + us(20) + '">' + (tourAt + 1) + ' de ' + TOUR.length + '</div></div>' +
+    '<div class="spacer"></div><div class="col c" style="gap:' + u(14) + '"><div style="min-height:' + u(110) + ';display:flex;align-items:center">' + s.art() + '</div><div class="col c"><h1 class="big" style="white-space:normal">' + esc(s.t) + '</h1>' + UNDER + '</div>' +
+    '<div style="font-size:' + u(25) + ';line-height:1.25;max-width:' + u(360) + '">' + esc(s.p) + '</div></div><div class="spacer"></div>' +
+    '<button class="caja fluo" data-a="tnext" style="height:' + u(62) + ';font-size:' + u(32) + '">' + (fin ? 'empezar →' : 'siguiente →') + '</button>' +
+    '<div class="row between">' + (tourAt > 0 ? '<button class="link" data-a="tprev">← atrás</button>' : '<span></span>') + (fin ? '<span></span>' : '<button class="link" data-a="tskip">saltar</button>') + '</div></div>';
+}
+function vHelp() {
+  return '<div class="solo"><div class="row head" style="gap:' + u(12) + '"><button class="caja back" data-a="helpback" aria-label="Volver">←</button><div class="col grow"><h1>Ayuda</h1><div class="gris nw" style="font-size:' + us(19) + '">cómo funciona cada cosa</div></div></div>' +
+    '<div class="col">' + HELP.map((h) => { const on = view.h === h.k; return '<div class="linea"><button class="hsec" data-a="hsec" data-v="' + h.k + '" aria-expanded="' + on + '"><span class="b">' + esc(h.t) + '</span><span class="red b" aria-hidden="true">' + (on ? '–' : '+') + '</span></button>' + (on ? '<ul class="hlist">' + h.li.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') + '</div>'; }).join('') + '</div>' +
+    '<div class="spacer"></div><button class="caja" data-a="tagain" style="font-size:' + u(24) + '">ver la presentación de nuevo</button></div>';
+}
+
 // ---------- pantallas ----------
 function summary(g) {
   const T = TYPES[g.type];
@@ -845,7 +888,8 @@ function render() {
   if (view.screen === 'game' && !cur()) view = { screen: 'home', type: null };
   if (view.screen === 'setup' && !setup) view = { screen: 'home', type: null };
   const sc = view.screen;
-  app.innerHTML = sc === 'home' ? vHome() : (sc === 'setup' ? vSetup() : (sc === 'players' ? vPlayers() : (sc === 'stats' ? vStats() : (sc === 'clubs' ? vClubs() : VIEWS[view.type](cur())))));
+  if (tourAt >= 0) { app.classList.remove('compacto'); app.innerHTML = vTour(); return; }
+  app.innerHTML = (sc === 'help' ? '' : '<button class="ayuda" data-a="help" aria-label="Ayuda: cómo funciona">?</button>') + (sc === 'help' ? vHelp() : sc === 'home' ? vHome() : (sc === 'setup' ? vSetup() : (sc === 'players' ? vPlayers() : (sc === 'stats' ? vStats() : (sc === 'clubs' ? vClubs() : VIEWS[view.type](cur()))))));
   fresh = null;
   // Al terminar de dibujarse, los palitos nuevos quedan como trazos comunes. Así nunca queda uno
   // invisible si el teléfono no completa la animación (pasaba con el primer palito de cada cuadro).
@@ -1045,6 +1089,22 @@ const ACT = {
   },
   goal(v) { setup.goal = +v; render(); },
   tn(v) { setup.tn = +v; render(); },
+  // ayuda: se abre en la parte que corresponde a la pantalla desde la que se tocó el «?»
+  help() {
+    const sc = view.screen;
+    const k = sc === 'game' || sc === 'setup' ? view.type : (sc === 'clubs' || sc === 'stats' ? 'clubes' : (sc === 'players' ? 'jugadores' : 'inicio'));
+    helpPrev = { view: view, setup: setup };
+    view = { screen: 'help', type: null, h: k }; render(); window.scrollTo(0, 0);
+  },
+  helpback() {
+    if (helpPrev) { view = helpPrev.view; setup = helpPrev.setup; helpPrev = null; } else view = { screen: 'home', type: null };
+    render(); window.scrollTo(0, 0);
+  },
+  hsec(v) { view.h = view.h === v ? '' : v; render(); },
+  tnext() { if (tourAt < TOUR.length - 1) { tourAt++; render(); window.scrollTo(0, 0); } else ACT.tskip(); },
+  tprev() { if (tourAt > 0) { tourAt--; render(); } },
+  tskip() { tourAt = -1; S.tour = 1; save(); render(); window.scrollTo(0, 0); },
+  tagain() { tourAt = 0; render(); window.scrollTo(0, 0); },
   start() {
     if (setup.type === 'truco') {
       const TT = TYPES.truco, k = setup.tn / 2, solo = setup.tn === 2;
@@ -1197,6 +1257,7 @@ function start(d) {
     if (back) { sessionStorage.removeItem(BACK); const b = JSON.parse(back); if (b.view) view = b.view; setup = b.setup || null; }
   } catch (e) {}
   applyTema();
+  if (!S.tour && !navigator.webdriver) tourAt = 0;
   // enlace de invitación: ?club=CÓDIGO
   let inv = '';
   try { inv = (new URLSearchParams(location.search).get('club') || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (location.search) history.replaceState(null, '', location.pathname); } catch (e) {}
