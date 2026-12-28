@@ -439,6 +439,13 @@ async function sync() {
     S.club.name = d.name; (S.clubs || []).forEach((c) => { if (c.code === code) c.name = d.name; }); S.club.rm = rmNow; S.club.del = delNow; S.club.at = Date.now(); netErr = false;
     if (extra.length || delNow.length || rmNow.length || mine.length) syncAgain = true;
     save();
+    // nombres elegidos antes de este cambio: se confirman solos; si ya lo tomó otro, se vuelve a preguntar
+    const mm = myClub();
+    if (mm && mm.me && !mm.ok) {
+      const r = await claim(mm, mm.me);
+      if (r === 'tomado') { view.wmsg = 'Otra persona ya usa «' + mm.me + '» en este club. Elegí otro nombre.'; delete mm.me; }
+      save();
+    }
   } catch (e) { netErr = true; }
   finally { syncing = false; softRender(); if (syncAgain) { syncAgain = false; setTimeout(sync, 50); } }
 }
@@ -531,12 +538,25 @@ function vClubs() {
 }
 // Unirse a un club no carga a nadie en la lista: no hay cuentas, así que la app no sabe quién sos.
 // Por eso, la primera vez que abrís un club te pregunta el nombre y te suma a sus jugadores.
+// pide al servidor el nombre para este teléfono: 'ok', 'tomado', 'lleno' o 'red'
+function devId() { if (!S.dev) { S.dev = Date.now().toString(36) + Math.random().toString(36).slice(2, 10); save(); } return S.dev; }
+async function claim(m, nm) {
+  try {
+    const res = await post('/api/clubs/' + m.code + '/claim', { name: nm, device: devId() });
+    if (res.status === 409) { const d = await res.json().catch(() => ({})); return d.error === 'lleno' ? 'lleno' : 'tomado'; }
+    if (!res.ok) return 'red';
+    const d = await res.json();
+    m.me = d.me || nm; m.ok = 1; S.me = m.me;
+    if (S.club && S.club.code === m.code) addPlayer(m.me);
+    return 'ok';
+  } catch (e) { return 'red'; }
+}
 const myClub = () => (S.club ? (S.clubs || []).filter((c) => c.code === S.club.code)[0] : null);
 function whoCard() {
   const m = myClub();
   if (!m || m.me) return '';
   return '<div class="clubbox"><div class="b" style="font-size:' + u(27) + ';line-height:1.1">¿Cómo te llamás?</div><div class="gris" style="font-size:' + us(20) + ';line-height:1.15">Así aparecés en la lista de jugadores de este club y los demás te pueden elegir al armar una partida.</div>' +
-    '<div class="row" style="gap:' + u(8) + ';align-items:flex-end"><label class="campo grow"><input id="miname" value="' + esc(S.me || '') + '" placeholder="tu nombre" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="14" aria-label="Tu nombre en el club"></label><button class="caja fluo" data-a="cme" style="font-size:' + u(25) + '">listo</button></div></div>';
+    '<div class="row" style="gap:' + u(8) + ';align-items:flex-end"><label class="campo grow"><input id="miname" value="' + esc(S.me || '') + '" placeholder="tu nombre" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="14" aria-label="Tu nombre en el club"></label><button class="caja fluo" data-a="cme" style="font-size:' + u(25) + '">listo</button></div>' + (view.wmsg ? '<div class="aviso red" style="text-align:left">' + esc(view.wmsg) + '</div>' : '') + '</div>';
 }
 // herramientas del club abierto: código, invitar, actualizar y salir
 function clubTools() {
@@ -888,15 +908,17 @@ const ACT = {
     view = { screen: 'clubs', type: null, cmsg: 'Saliste de «' + m.name + '». Sigue guardado en internet: podés volver con el código.' }; save(); render(); window.scrollTo(0, 0);
   },
   ccopy() { if (S.club) copyText(S.club.code, 'code'); },
-  cme() {
+  async cme() {
     const el = document.getElementById('miname'), m = myClub(), nm = el ? el.value.trim().slice(0, 14) : '';
     if (!m) return;
     if (!nm || esDefault(nm)) { if (el) el.focus(); return; }
-    addPlayer(nm);
-    const real = (S.players || []).filter((p) => p.toLowerCase() === nm.toLowerCase())[0] || nm;
-    S.me = real; m.me = real; save(); render(); sync();
+    view.wmsg = 'Guardando…'; S.me = nm; render();
+    const r = await claim(m, nm);
+    if (r === 'ok') { view.wmsg = ''; save(); render(); sync(); return; }
+    view.wmsg = r === 'tomado' ? 'Otra persona ya usa «' + nm + '» en este club. Elegí otro, por ejemplo con la inicial del apellido.' : (r === 'lleno' ? 'La lista de jugadores de este club está llena.' : 'Hace falta conexión para elegir tu nombre. Probá de nuevo en un rato.');
+    render(); const e2 = document.getElementById('miname'); if (e2) { e2.focus(); e2.select(); }
   },
-  cmeedit() { const m = myClub(); if (m) { delete m.me; save(); render(); const el = document.getElementById('miname'); if (el) { el.focus(); el.select(); } } },
+  cmeedit() { const m = myClub(); if (m) { delete m.me; delete m.ok; view.wmsg = ''; save(); render(); const el = document.getElementById('miname'); if (el) { el.focus(); el.select(); } } },
   cinvite() {
     if (!S.club) return;
     const url = location.origin + location.pathname + '?club=' + S.club.code;

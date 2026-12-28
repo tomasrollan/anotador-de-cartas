@@ -108,6 +108,32 @@ async function api(request, env, url) {
     await apply(db, code, body);
     return json(await state(db, code, club.name));
   }
+  // «soy este jugador»: cada nombre lo puede tomar un solo teléfono por club
+  const mc = /^\/api\/clubs\/([A-Za-z0-9]{8})\/claim$/.exec(path);
+  if (mc) {
+    const code = mc[1].toUpperCase();
+    if (!CODE.test(code)) return json({ error: 'codigo' }, 404);
+    const club = await db.prepare('SELECT name FROM clubs WHERE code = ?').bind(code).first();
+    if (!club) return json({ error: 'codigo' }, 404);
+    const name = text(body.name, 14), dev = typeof body.device === 'string' && /^[a-z0-9]{8,32}$/.test(body.device) ? body.device : '';
+    if (!name || !dev) return json({ error: 'datos' }, 400);
+    const key = name.toLowerCase();
+    const row = await db.prepare('SELECT name, owner FROM players WHERE club = ? AND key = ?').bind(code, key).first();
+    if (row && row.owner && row.owner !== dev) return json({ error: 'tomado', name: row.name }, 409);
+    if (row) {
+      const r = await db.prepare('UPDATE players SET owner = ? WHERE club = ? AND key = ? AND (owner IS NULL OR owner = ?)').bind(dev, code, key, dev).run();
+      if (!r.meta || r.meta.changes !== 1) return json({ error: 'tomado', name: row.name }, 409);
+    } else {
+      const have = await db.prepare('SELECT COUNT(*) AS n FROM players WHERE club = ?').bind(code).first();
+      if (((have && have.n) || 0) >= MAX_PLAYERS) return json({ error: 'lleno' }, 409);
+      await db.prepare('INSERT OR IGNORE INTO players (club, key, name, owner) VALUES (?, ?, ?, ?)').bind(code, key, name, dev).run();
+      const now = await db.prepare('SELECT owner FROM players WHERE club = ? AND key = ?').bind(code, key).first();
+      if (!now || now.owner !== dev) return json({ error: 'tomado', name: name }, 409);
+    }
+    // al cambiar de nombre, este teléfono suelta el anterior
+    await db.prepare('UPDATE players SET owner = NULL WHERE club = ? AND owner = ? AND key <> ?').bind(code, dev, key).run();
+    return json(Object.assign(await state(db, code, club.name), { me: row ? row.name : name }));
+  }
   return json({ error: 'ruta' }, 404);
 }
 
