@@ -95,6 +95,8 @@ background-color:var(--papel);background-image:radial-gradient(circle at calc(11
 html[data-tema="pizarron"] .tabla>div.hoy{background:rgba(240,207,74,.22)}
 html[data-tema="pizarron"] .postit .red{color:#8A1F17}
 html[data-tema="pizarron"] #grano{opacity:.4}
+/* un pizarrón no tiene cuadrícula ni agujeros de espiral: fondo liso */
+html[data-tema="pizarron"] #app{background-image:none}
 .tabla>div.sum{height:auto;line-height:1.05;font-size:calc(38*var(--u));border-bottom:0;border-left:0;border-top:calc(2*var(--u)) solid var(--ink);margin-top:calc(2*var(--u))}
 .tabla small{font-size:max(calc(18*var(--u)),14.5px);font-weight:400;color:var(--gris)}
 .step{display:flex;align-items:center;justify-content:flex-end}
