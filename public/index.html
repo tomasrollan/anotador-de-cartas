@@ -6,6 +6,7 @@
 <title>Anotador de cartas</title>
 <meta name="claude:search" content="Anotador de puntos para juegos de cartas con aspecto de hoja cuadriculada escrita en lapicera. Se elige el juego, se cargan los jugadores y se anota: palitos de a cinco para el truco con pica pica, puntos para escoba de 15 y chinchón, manos pedidas para el estratega y letras para el chancho. Guarda la partida en el dispositivo. Marcador, tanteador, scorekeeper de naipes.">
 <meta name="theme-color" content="#FBFAF2">
+<meta name="color-scheme" content="only light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Anotador">
 <link rel="manifest" href="manifest.webmanifest">
@@ -255,15 +256,14 @@ function tweak(fn) { fn(cur()); view.ask = false; save(); render(); }
 function buzz() { try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {} }
 
 // ---------- tema: hoja de papel o pizarrón ----------
-const darkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-const tema = () => S.tema || (darkMQ && darkMQ.matches ? 'pizarron' : 'hoja');
+// Siempre la hoja blanca, aunque el teléfono esté en modo oscuro; el pizarrón solo si se elige a mano.
+const tema = () => (S.tema === 'pizarron' ? 'pizarron' : 'hoja');
 function applyTema() {
   const t = tema();
   document.documentElement.dataset.tema = t;
   const m = document.querySelector('meta[name="theme-color"]');
   if (m) m.content = t === 'pizarron' ? '#22332B' : '#FBFAF2';
 }
-if (darkMQ && darkMQ.addEventListener) darkMQ.addEventListener('change', () => { applyTema(); render(); });
 
 // ---------- instalación ----------
 let installEvt = null;
