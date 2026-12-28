@@ -135,6 +135,9 @@ html[data-tema="pizarron"] #app{background-image:none}
 .clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .compacto .game{min-height:calc(50*var(--u))}
 .compacto .postit{padding:calc(8*var(--u)) calc(14*var(--u)) calc(10*var(--u))}
+.st{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;column-gap:calc(20*var(--u));row-gap:calc(4*var(--u));align-items:baseline;font-size:calc(28*var(--u))}
+.st>div:not(:nth-child(4n+1)){text-align:right}
+.st>.gris{font-size:max(calc(19*var(--u)),14.5px)}
 /* tablero y controles: uno debajo del otro en teléfonos, lado a lado en pantallas anchas */
 .lay,.solo{flex:1;display:flex;flex-direction:column;gap:calc(12*var(--u));min-width:0}
 .board,.ctl{display:flex;flex-direction:column;gap:calc(12*var(--u));min-width:0}
@@ -153,7 +156,7 @@ html[data-tema="pizarron"] #app{background-image:none}
 'use strict';
 // ---------- juegos disponibles ----------
 const TYPES = {
-  truco:     { name: 'Truco', desc: 'malas y buenas, con pica pica', tag: 'palitos', counts: [2], n: 2, def: ['Nosotros', 'Ellos'], who: '¿Cómo se llaman los equipos?', goals: [15, 30], goal: 30, goalLabel: 'Se juega a' },
+  truco:     { name: 'Truco', desc: 'malas y buenas, con pica pica', tag: 'palitos', counts: [2], n: 2, def: ['Nosotros', 'Ellos'], who: 'Los dos equipos', goals: [15, 30], goal: 30, goalLabel: 'Se juega a' },
   escoba:    { name: 'Escoba de 15', desc: 'cartas, oros, siete y setenta', tag: 'puntos', counts: [2, 3, 4, 5, 6], n: 4, goals: [15, 21], goal: 21, goalLabel: 'Se juega a' },
   estratega: { name: 'Estratega', desc: 'por rondas: pedís y cumplís', tag: 'manos pedidas', counts: [3, 4, 5, 6, 7], n: 4, goals: [5, 7, 10], goal: 7, goalLabel: 'Cartas en la última ronda' },
   chinchon:  { name: 'Chinchón', desc: 'suma en contra, afuera al llegar', tag: 'puntos', counts: [2, 3, 4, 5, 6], n: 4, goals: [50, 100], goal: 100, goalLabel: 'Afuera a' },
@@ -178,6 +181,8 @@ let view = { screen: 'home', type: null };
 let setup = null;
 let swOk = false;
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) {}
+if (!S.players) S.players = (((S.pool || {}).ju) || []).slice();
+if (!Array.isArray(S.hist)) S.hist = [];
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 const cur = () => S.games[view.type];
 
@@ -280,6 +285,7 @@ function mut(fn) {
   const snap = JSON.stringify(Object.assign({}, g, { hist: undefined }));
   if (fn(g) === false) { fresh = null; return; }
   g.hist = h.concat([snap]).slice(-80);
+  if (isOver(g) && !g.recId) record(g); // la partida terminada entra sola al historial
   view.ask = false;
   save(); render();
 }
@@ -318,6 +324,77 @@ async function awake() {
 }
 document.addEventListener('visibilitychange', awake);
 
+// ---------- jugadores, historial y estadísticas ----------
+// Todo queda guardado en este teléfono, junto con las partidas.
+const esDefault = (nm) => /^Jugador \d+$/.test(nm);
+const ePts = (b, w) => (b === w ? 10 + w : w); // estratega: cumplir suma 10 + manos; errar, solo las manos
+function addPlayer(nm) {
+  nm = String(nm || '').trim().slice(0, 14);
+  if (!nm || esDefault(nm)) return false;
+  S.players = S.players || [];
+  if (S.players.some((p) => p.toLowerCase() === nm.toLowerCase())) return false;
+  S.players.push(nm);
+  return true;
+}
+// resultado de una partida terminada: lados, puntajes, quién ganó y qué personas jugaron de cada lado
+function result(g) {
+  const sides = g.names.slice(), solo = () => sides.map((n) => [n]);
+  let scores = [], win = [], people = solo();
+  if (g.type === 'truco') { scores = g.scores.slice(); win = [g.scores[0] >= g.goal ? 0 : 1]; people = g.teams ? g.teams.map((t) => t.slice()) : [[], []]; }
+  else if (g.type === 'escoba') { scores = g.log.map(last); const b = Math.max.apply(null, scores); win = scores.map((s, i) => (s === b ? i : -1)).filter((i) => i >= 0); if (g.seats) people = [[g.seats[0], g.seats[2]], [g.seats[1], g.seats[3]]]; }
+  else if (g.type === 'estratega') { scores = g.names.map((_, i) => sum(g.done.map((d) => ePts(d.b[i], d.w[i])))); const b = Math.max.apply(null, scores); win = scores.map((s, i) => (s === b ? i : -1)).filter((i) => i >= 0); }
+  else if (g.type === 'chinchon') { scores = g.log.map(last); win = scores.map((s, i) => (s < g.goal ? i : -1)).filter((i) => i >= 0); }
+  else if (g.type === 'chancho') { scores = g.letters.map((k) => WORD.slice(0, k) || 'limpio'); win = g.letters.map((k, i) => (k < WORD.length ? i : -1)).filter((i) => i >= 0); }
+  return { sides: sides, scores: scores, win: win, people: people.map((l) => l.filter((n) => n && !esDefault(n))) };
+}
+function record(g) {
+  const r = result(g), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  S.hist = [Object.assign({ id: id, t: Date.now(), type: g.type }, r)].concat(S.hist || []).slice(0, 500);
+  g.recId = id;
+}
+function stats(type) {
+  const m = {};
+  (S.hist || []).forEach((r) => {
+    if (type && r.type !== type) return;
+    (r.people || []).forEach((l, i) => l.forEach((n) => {
+      const k = n.toLowerCase(), o = m[k] || (m[k] = { name: n, j: 0, g: 0 });
+      o.j++; if (r.win.indexOf(i) >= 0) o.g++;
+    }));
+  });
+  return Object.keys(m).map((k) => m[k]).sort((a, b) => b.g - a.g || b.g / b.j - a.g / a.j || a.name.localeCompare(b.name));
+}
+const fecha = (t) => { try { return new Date(t).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }); } catch (e) { return ''; } };
+function vPlayers() {
+  const list = S.players || [], st = {};
+  stats().forEach((o) => { st[o.name.toLowerCase()] = o; });
+  return '<div class="solo">' + head('Jugadores', list.length === 1 ? '1 en la lista' : list.length + ' en la lista', '') +
+    '<div class="row" style="gap:' + u(8) + ';align-items:flex-end"><label class="campo grow"><input id="nuevoj" placeholder="nombre nuevo" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="14" aria-label="Nombre del jugador nuevo"></label><button class="caja fluo" data-a="pnew" style="font-size:' + u(25) + '">agregar</button></div>' +
+    (list.length ? '<div class="col">' + list.map((nm) => { const o = st[nm.toLowerCase()]; return '<div class="row between linea" style="gap:' + u(8) + ';padding:' + u(4) + ' 0"><div class="b nw grow" style="font-size:' + u(29) + ';overflow:hidden;text-overflow:ellipsis">' + esc(nm) + '</div><div class="gris nw" style="font-size:' + us(20) + '">' + (o ? 'jugó ' + o.j + ' · ganó ' + o.g : 'sin partidas') + '</div><button class="deal" data-a="pdel" data-v="' + esc(nm) + '" style="color:var(--gris);margin-left:' + u(6) + '" aria-label="Quitar a ' + esc(nm) + ' de la lista">quitar</button></div>'; }).join('') + '</div>' : '<div class="aviso">Todavía no hay nadie. Agregá a los que juegan siempre.</div>') +
+    '<div class="spacer"></div><div class="aviso">Los nombres que escribas al armar una partida también se agregan acá. Quitar a alguien de la lista no borra sus partidas.</div></div>';
+}
+function vStats() {
+  const H = S.hist || [], f = view.f && H.some((r) => r.type === view.f) ? view.f : '';
+  const tipos = Object.keys(TYPES).filter((k) => H.some((r) => r.type === k));
+  const tabla = stats(f), lista = H.filter((r) => !f || r.type === f);
+  const linea = (r) => {
+    const T = TYPES[r.type], quien = r.win.length ? 'ganó ' + y(r.win.map((i) => r.sides[i])) : 'sin ganador';
+    const pts = r.type === 'truco' ? r.sides.map((s, i) => s + ' ' + r.scores[i]).join(' – ') : r.sides.map((s, i) => s + ' ' + r.scores[i]).join(', ');
+    const gente = r.type === 'truco' && r.win.length && (r.people[r.win[0]] || []).length ? ' (' + y(r.people[r.win[0]]) + ')' : '';
+    return '<div class="linea" style="padding:' + u(5) + ' 0"><div class="row between" style="gap:' + u(8) + ';align-items:baseline"><div class="b" style="font-size:' + u(25) + ';line-height:1.1">' + T.name + ' · ' + esc(quien + gente) + '</div><div class="gris nw" style="font-size:' + us(19) + '">' + fecha(r.t) + '</div></div>' +
+      '<div class="row between" style="gap:' + u(8) + ';align-items:baseline"><div class="gris" style="font-size:' + us(19) + ';line-height:1.15">' + esc(pts) + '</div>' +
+      (view.del === r.id ? '<div class="row nw" style="gap:' + u(12) + '"><button class="deal red b" data-a="hdel" data-v="' + r.id + '">sí, borrar</button><button class="deal" data-a="hask" data-v="">no</button></div>' : '<button class="deal" data-a="hask" data-v="' + r.id + '" style="color:var(--gris)" aria-label="Borrar esta partida del historial">borrar</button>') + '</div></div>';
+  };
+  return head('Estadísticas', H.length === 1 ? '1 partida terminada' : H.length + ' partidas terminadas', '') +
+    (tipos.length > 1 ? '<div class="row" style="flex-wrap:wrap;gap:' + u(2) + ' ' + u(10) + '">' + pick('todos', !f, 'sfil', '', 'style="font-size:' + u(24) + '"') + tipos.map((k) => pick(TYPES[k].name.split(' ')[0].toLowerCase(), f === k, 'sfil', k, 'style="font-size:' + u(24) + '"')).join('') + '</div>' : '') +
+    '<div class="lay"><div class="board">' +
+    (tabla.length ? '<div class="st"><div class="gris">jugador</div><div class="gris">jugó</div><div class="gris">ganó</div><div class="gris">%</div>' + tabla.map((o, k) => '<div class="b nw" style="overflow:hidden;text-overflow:ellipsis">' + (k === 0 && o.g > 0 ? '<span class="red">★</span> ' : '') + esc(o.name) + '</div><div>' + o.j + '</div><div class="b">' + o.g + '</div><div class="b">' + Math.round(100 * o.g / o.j) + '</div>').join('') + '</div>' :
+      '<div class="aviso" style="text-align:left">' + (H.length ? 'Estas partidas no tienen jugadores con nombre. En el truco, elegí quiénes juegan de cada lado al armar la partida.' : 'Todavía no hay partidas terminadas. Cuando una llegue al final, se guarda sola acá.') + '</div>') +
+    '</div><div class="ctl">' +
+    (lista.length ? '<div class="linea"><h2 style="font-size:' + u(27) + '">Historial</h2></div><div class="col">' + lista.slice(0, 40).map(linea).join('') + '</div>' + (lista.length > 40 ? '<div class="aviso">se muestran las últimas 40</div>' : '') : '') +
+    '<div class="spacer"></div><div class="grid2" style="margin-top:' + u(8) + '"><button class="caja" data-a="bexport" style="font-size:' + u(23) + '">guardar copia</button><button class="caja" data-a="bimport" style="font-size:' + u(23) + '">cargar copia</button></div>' +
+    '<div class="aviso">' + (view.msg ? esc(view.msg) : 'Todo se guarda en este teléfono. La copia sirve para pasarlo a otro o no perderlo.') + '</div></div></div>';
+}
+
 // ---------- pantallas ----------
 function summary(g) {
   const T = TYPES[g.type];
@@ -339,6 +416,7 @@ function vHome() {
       return '<button class="game" data-a="' + (on ? 'resume' : 'setup') + '" data-v="' + k + '"><span class="ico">' + ICONS[k] + '</span><span class="col grow"><span class="b" style="font-size:' + u(30) + ';line-height:1">' + T.name + '</span><span class="gris" style="font-size:' + us(19) + '">' + T.desc + '</span></span><span class="tag' + (on ? ' on' : '') + '">' + (on ? 'en curso' : T.tag) + '</span></button>';
     }).join('') + '</div>' +
     '<div class="spacer"></div>' +
+    '<div class="grid2"><button class="caja" data-a="go" data-v="players" style="font-size:' + u(25) + '">jugadores</button><button class="caja" data-a="go" data-v="stats" style="font-size:' + u(25) + '">estadísticas</button></div>' +
     '<div class="row between" style="gap:' + u(10) + ';flex-wrap:wrap"><div class="row" style="gap:' + u(10) + '"><span class="gris" style="font-size:' + us(21) + '">escribir en</span>' + pick('hoja', tema() === 'hoja', 'tema', 'hoja', 'style="font-size:' + u(24) + '"') + pick('pizarrón', tema() === 'pizarron', 'tema', 'pizarron', 'style="font-size:' + u(24) + '"') + '</div>' +
     '<div class="row" style="gap:' + u(8) + '">' + (installEvt && !standalone() ? '<button class="caja" data-a="install" style="font-size:' + u(23) + ';min-height:' + u(44) + '">instalar</button>' : '') +
     '<button class="caja" data-a="share" style="font-size:' + u(23) + ';min-height:' + u(44) + '">' + (copied ? '¡enlace copiado!' : 'compartir') + '</button></div></div>' +
@@ -353,12 +431,14 @@ function vSetup() {
   }
   // nombres que ya se usaron, para no tener que escribirlos de nuevo
   const usados = Array.from({ length: setup.n }, (_, i) => (setup.names[i] || '').trim().toLowerCase());
-  const pool = ((S.pool || {})[setup.type === 'truco' ? 'eq' : 'ju'] || []).filter((nm) => usados.indexOf(nm.toLowerCase()) < 0).slice(0, 8);
+  const pool = (setup.type === 'truco' ? ((S.pool || {}).eq || []) : (S.players || [])).filter((nm) => usados.indexOf(nm.toLowerCase()) < 0).slice(0, 12);
+  // truco: quiénes juegan de cada lado (opcional), para que las victorias cuenten por persona
+  const equipos = setup.type !== 'truco' ? '' : ((S.players || []).length ? [0, 1].map((i) => '<div class="col" style="gap:' + u(2) + '"><div class="gris" style="font-size:' + us(19) + '">juegan en «' + esc((setup.names[i] || '').trim() || T.def[i]) + '»' + (i === 0 ? ' (opcional, para las estadísticas)' : '') + ':</div><div class="row" style="flex-wrap:wrap;gap:0 ' + u(10) + '">' + S.players.map((nm) => pick(nm, setup.teams[i].indexOf(nm) >= 0, 'tteam', i + ':' + esc(nm), 'style="font-size:' + u(24) + ';height:' + u(42) + '"')).join('') + '</div></div>').join('') : '<div class="aviso" style="text-align:left">Para llevar estadísticas del truco por persona, cargá primero la lista en «jugadores».</div>');
   const chips = pool.length && usados.some((x) => !x) ? '<div class="col" style="gap:' + u(4) + '"><div class="gris" style="font-size:' + us(19) + '">ya jugaron, tocá para sumarlos:</div><div class="row" style="flex-wrap:wrap;gap:' + u(6) + ' ' + u(8) + '">' + pool.map((nm) => '<button class="caja chipn" data-a="usename" data-v="' + esc(nm) + '">' + esc(nm) + '</button>').join('') + '</div></div>' : '';
   const parejas = setup.type === 'escoba' && setup.n === 4 ? '<div class="row between" style="margin-top:' + u(6) + '"><div class="col"><div class="b" style="font-size:' + u(26) + '">Jugamos</div>' + (setup.pairs ? '<div class="gris" style="font-size:' + us(19) + ';line-height:1">1 y 3 contra 2 y 4</div>' : '') + '</div><div class="row" style="gap:' + u(10) + '">' + pick('cada uno', !setup.pairs, 'pairs', 0, 'style="font-size:' + u(24) + '"') + pick('en parejas', !!setup.pairs, 'pairs', 1, 'style="font-size:' + u(24) + '"') + '</div></div>' : '';
   return '<div class="solo"><div class="row head" style="gap:' + u(12) + '"><button class="caja back" data-a="home" aria-label="Volver a los juegos">←</button><div class="col grow"><div class="red b" style="font-size:' + us(20) + '">' + T.name + ', con ' + T.tag + '</div><h1>' + (T.who || '¿Quiénes juegan?') + '</h1></div></div>' +
     (T.counts.length > 1 ? '<div class="row between"><div class="b" style="font-size:' + u(26) + '">Somos</div><div class="row" style="flex-wrap:wrap;justify-content:flex-end">' + T.counts.map((c) => pick(c, setup.n === c, 'count', c)).join('') + '</div></div>' : '') +
-    '<div class="col" style="gap:' + u(6) + '">' + rows.join('') + '</div>' + chips + parejas +
+    '<div class="col" style="gap:' + u(6) + '">' + rows.join('') + '</div>' + chips + parejas + equipos +
     (T.goals ? '<div class="row between" style="margin-top:' + u(6) + '"><div class="b" style="font-size:' + u(26) + '">' + T.goalLabel + '</div><div class="row">' + T.goals.map((c) => pick(c, setup.goal === c, 'goal', c)).join('') + '</div></div>' : '') +
     '<div class="spacer"></div><button class="caja fluo" data-a="start" style="height:' + u(62) + ';font-size:' + u(32) + '">repartir y anotar →</button></div>';
 }
@@ -418,8 +498,7 @@ function vEscoba(g) {
 function vEstratega(g) {
   const n = g.names.length, R = g.goal, round = g.done.length, over = round >= R;
   const cards = Math.min(round + 1, R), hizo = g.phase === 'hizo';
-  // el que cumple lo que pidió suma 10 más las manos que hizo; el que no cumple suma solo las manos que hizo
-  const pts = (b, w) => (b === w ? 10 + w : w);
+    const pts = ePts;
   const wide = n <= 4;
   const cell = (b, w, hoy) => '<div class="' + (hoy ? 'hoy' : '') + '"' + (b === w ? '' : ' style="color:var(--red)"') + '>' + (wide ? '<small>' + b + '/' + w + '</small>' : '') + pts(b, w) + '</div>';
   let t = '<div class="h k"><small>cartas</small></div>' + g.names.map((nm) => '<div class="h">' + esc(wide ? corto(nm) : corto(nm).replace('Jug. ', 'J').slice(0, 4)) + '</div>').join('');
@@ -498,7 +577,8 @@ function render() {
   const app = document.getElementById('app');
   if (view.screen === 'game' && !cur()) view = { screen: 'home', type: null };
   if (view.screen === 'setup' && !setup) view = { screen: 'home', type: null };
-  app.innerHTML = view.screen === 'home' ? vHome() : (view.screen === 'setup' ? vSetup() : VIEWS[view.type](cur()));
+  const sc = view.screen;
+  app.innerHTML = sc === 'home' ? vHome() : (sc === 'setup' ? vSetup() : (sc === 'players' ? vPlayers() : (sc === 'stats' ? vStats() : VIEWS[view.type](cur()))));
   fresh = null;
   fit();
   awake();
@@ -511,7 +591,7 @@ function fit() {
   app.classList.remove('compacto');
   const t = document.querySelector('.tcols');
   if (t) t.style.removeProperty('--tsq');
-  if (view.screen === 'setup' || over() <= 0) return;
+  if ((view.screen !== 'home' && view.screen !== 'game') || over() <= 0) return;
   const first = t && t.querySelector('.sq');
   if (first) {
     const size = first.getBoundingClientRect().height;
@@ -532,7 +612,7 @@ const ACT = {
   setup(v) {
     const T = TYPES[v], old = S.games[v];
     const prev = old ? seatsOf(old) : [];
-    setup = { type: v, n: old ? prev.length : T.n, names: prev.map((nm) => (/^Jugador \d+$/.test(nm) || (T.def && T.def.indexOf(nm) >= 0) ? '' : nm)), goal: old ? old.goal : T.goal, pairs: !!(old && old.seats) };
+    setup = { type: v, n: old ? prev.length : T.n, names: prev.map((nm) => (/^Jugador \d+$/.test(nm) || (T.def && T.def.indexOf(nm) >= 0) ? '' : nm)), goal: old ? old.goal : T.goal, pairs: !!(old && old.seats), teams: old && old.teams ? old.teams.map((t) => t.slice()) : [[], []] };
     view = { screen: 'setup', type: v }; render(); window.scrollTo(0, 0);
   },
   // «partida nueva»: si hay una partida empezada, primero pregunta
@@ -542,9 +622,66 @@ const ACT = {
     const g = cur(); if (!g) return;
     const ng = newGame(g.type, g.names.slice(), g.goal);
     if (g.seats) ng.seats = g.seats.slice();
+    if (g.teams) ng.teams = g.teams.map((t) => t.slice());
     ng.deal = g.deal || 0; passDeal(ng);
     S.games[g.type] = ng; S.last = g.type;
     save(); render(); window.scrollTo(0, 0);
+  },
+  go(v) { view = { screen: v, type: null }; render(); window.scrollTo(0, 0); },
+  pnew() {
+    const el = document.getElementById('nuevoj');
+    if (el && addPlayer(el.value)) { save(); render(); const n = document.getElementById('nuevoj'); if (n) n.focus(); }
+    else if (el) { el.value = ''; el.focus(); }
+  },
+  pdel(v) { S.players = (S.players || []).filter((p) => p !== v); save(); render(); },
+  sfil(v) { view.f = v; view.del = null; render(); },
+  hask(v) { view.del = v || null; render(); },
+  hdel(v) {
+    S.hist = (S.hist || []).filter((r) => r.id !== v);
+    Object.keys(S.games).forEach((k) => { if (S.games[k].recId === v) delete S.games[k].recId; });
+    view.del = null; save(); render();
+  },
+  tteam(v) {
+    const k = v.indexOf(':'), i = +v.slice(0, k), nm = v.slice(k + 1), t = setup.teams;
+    if (t[i].indexOf(nm) >= 0) t[i] = t[i].filter((p) => p !== nm);
+    else { t[1 - i] = t[1 - i].filter((p) => p !== nm); if (t[i].length < 3) t[i].push(nm); }
+    render();
+  },
+  // copia de seguridad: un archivo con los jugadores y el historial
+  bexport() {
+    try {
+      const blob = new Blob([JSON.stringify({ app: 'anotador-cartas', v: 1, players: S.players || [], hist: S.hist || [] })], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'anotador-de-cartas-copia.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      view.msg = 'Copia guardada en las descargas del teléfono.';
+    } catch (e) { view.msg = 'No se pudo guardar la copia.'; }
+    render();
+  },
+  bimport() {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'application/json,.json';
+    inp.onchange = () => {
+      const file = inp.files && inp.files[0];
+      if (!file) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        try {
+          const d = JSON.parse(rd.result);
+          if (!d || d.app !== 'anotador-cartas' || !Array.isArray(d.hist)) throw new Error('formato');
+          (Array.isArray(d.players) ? d.players : []).forEach(addPlayer);
+          const ids = {}; (S.hist || []).forEach((r) => { ids[r.id] = 1; });
+          const nuevos = d.hist.filter((r) => r && typeof r.id === 'string' && !ids[r.id] && TYPES[r.type] && Array.isArray(r.sides) && Array.isArray(r.scores) && Array.isArray(r.win) && Array.isArray(r.people))
+            .map((r) => ({ id: r.id, t: +r.t || 0, type: r.type, sides: r.sides.map(String), scores: r.scores.map((x) => (typeof x === 'number' ? x : String(x))), win: r.win.map(Number), people: r.people.map((l) => (Array.isArray(l) ? l.map(String) : [])) }));
+          S.hist = (S.hist || []).concat(nuevos).sort((a, b) => b.t - a.t).slice(0, 500);
+          save(); view.msg = nuevos.length === 1 ? 'Se sumó 1 partida de la copia.' : 'Se sumaron ' + nuevos.length + ' partidas de la copia.';
+        } catch (e) { view.msg = 'Ese archivo no es una copia del anotador.'; }
+        render();
+      };
+      rd.readAsText(file);
+    };
+    inp.click();
   },
   count(v) { setup.n = +v; render(); },
   pairs(v) { setup.pairs = v === '1'; render(); },
@@ -560,10 +697,12 @@ const ACT = {
     const key = setup.type === 'truco' ? 'eq' : 'ju';
     const typed = names.filter((nm, i) => (setup.names[i] || '').trim());
     S.pool = S.pool || {};
-    S.pool[key] = typed.concat((S.pool[key] || []).filter((o) => !typed.some((t) => t.toLowerCase() === o.toLowerCase()))).slice(0, 12);
+    if (key === 'eq') S.pool.eq = typed.concat((S.pool.eq || []).filter((o) => !typed.some((t) => t.toLowerCase() === o.toLowerCase()))).slice(0, 12);
+    else typed.forEach(addPlayer);
     const pairs = setup.type === 'escoba' && setup.n === 4 && setup.pairs;
     const g = newGame(setup.type, pairs ? [names[0] + ' y ' + names[2], names[1] + ' y ' + names[3]] : names, setup.goal);
     if (pairs) g.seats = names;
+    if (setup.type === 'truco' && (setup.teams[0].length || setup.teams[1].length)) g.teams = setup.teams.map((t) => t.slice());
     S.games[setup.type] = g;
     S.last = setup.type; view = { screen: 'game', type: setup.type }; setup = null;
     save(); render(); window.scrollTo(0, 0);
@@ -571,6 +710,7 @@ const ACT = {
   undo() {
     const g = cur();
     if (!g || !g.hist || !g.hist.length) return;
+    if (g.recId) S.hist = (S.hist || []).filter((r) => r.id !== g.recId); // si se deshace el final, sale del historial
     const h = g.hist.slice(), prev = JSON.parse(h.pop());
     prev.hist = h; S.games[view.type] = prev; view.ask = false; save(); render();
   },
@@ -662,6 +802,7 @@ document.addEventListener('keydown', (e) => {
   if (el && el === e.target && ACT[el.dataset.a]) { e.preventDefault(); ACT[el.dataset.a](el.dataset.v, el); }
 });
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.id === 'nuevoj') { e.preventDefault(); ACT.pnew(); return; }
   if (e.key !== 'Enter' || !e.target.classList || !e.target.classList.contains('numin')) return;
   e.preventDefault();
   const all = Array.from(document.querySelectorAll('.numin')), k = all.indexOf(e.target);
