@@ -162,6 +162,7 @@ const ICONS = {
 };
 const WORD = 'CHANCHO';
 const KEY = 'anotador-cartas-v1';
+const BACK = 'anotador-cartas-vuelve';
 
 // ---------- estado ----------
 let S = { games: {}, last: null };
@@ -600,6 +601,11 @@ document.addEventListener('input', (e) => {
 // ---------- arranque ----------
 function start(d) {
   if (d && d.S) { S = d.S; view = d.view || view; setup = d.setup || null; }
+  // si la app se recargó sola para actualizarse, vuelve a la pantalla en la que estaba
+  try {
+    const back = sessionStorage.getItem(BACK);
+    if (back) { sessionStorage.removeItem(BACK); const b = JSON.parse(back); if (b.view) view = b.view; setup = b.setup || null; }
+  } catch (e) {}
   applyTema();
   render();
 }
@@ -608,7 +614,21 @@ if (hot && hot.snapshot) hot.snapshot(() => ({ S: S, view: view, setup: setup })
 if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
 try {
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register('sw.js').then(() => { swOk = true; if (view.screen === 'home') render(); }).catch(() => {});
+    // Actualización automática: cuando una versión nueva toma el control, la app se recarga sola
+    // (la partida ya está guardada) y vuelve a la misma pantalla.
+    const hadVersion = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadVersion || reloading) return;
+      reloading = true;
+      try { sessionStorage.setItem(BACK, JSON.stringify({ view: view, setup: setup })); } catch (e) {}
+      location.reload();
+    });
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      swOk = true; if (view.screen === 'home') render();
+      // una app instalada puede quedar abierta días: busca versión nueva cada vez que vuelve a primer plano
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => {});
   }
 } catch (e) {}
 </script>
