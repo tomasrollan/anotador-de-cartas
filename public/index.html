@@ -154,6 +154,15 @@ html[data-tema="pizarron"] .p1 .pp{color:#8A1F17}
 .corona{width:calc(44*var(--u));height:calc(25*var(--u));fill:var(--fluo);stroke:var(--red);stroke-width:3;stroke-linejoin:round;filter:url(#tinta);transform:rotate(-6deg)}
 .st>.pal{grid-column:1/-1;text-align:left!important;display:flex;flex-wrap:wrap;gap:calc(4*var(--u));margin:calc(-4*var(--u)) 0 calc(4*var(--u)) calc(12*var(--u))}
 .st>.pal .sq{width:calc(22*var(--u));height:calc(22*var(--u))}
+.cbadge{flex:none;display:inline-flex;align-items:center;justify-content:center;border:calc(2*var(--u)) solid var(--ink);border-radius:50%;font-weight:700;color:#1B3A9C;line-height:1;filter:url(#tinta)}
+.ccard{display:flex;flex-direction:column;gap:calc(6*var(--u));text-align:left;border:0;color:#1B3A9C;padding:calc(12*var(--u)) calc(14*var(--u)) calc(10*var(--u));box-shadow:0 calc(8*var(--u)) calc(10*var(--u)) calc(-5*var(--u)) rgba(0,0,0,.4),0 calc(1*var(--u)) calc(2*var(--u)) rgba(0,0,0,.14);min-width:0}
+.ccard .cbadge{border-color:#1B3A9C}
+.ccard.solo1{background:transparent;color:var(--ink);border:calc(2*var(--u)) dashed var(--ink);box-shadow:none}
+.cstamp{color:#A3271F;font-weight:700;font-size:calc(21*var(--u));line-height:1.2;border:calc(2*var(--u)) solid #A3271F;border-radius:calc(6*var(--u));padding:0 calc(8*var(--u));transform:rotate(-3deg)}
+html[data-tema="pizarron"] .ccard.solo1 .cstamp{color:var(--red);border-color:var(--red)}
+.ctools{display:flex;flex-direction:column;gap:calc(8*var(--u));color:#1B3A9C;padding:calc(12*var(--u)) calc(14*var(--u)) calc(10*var(--u));box-shadow:0 calc(8*var(--u)) calc(10*var(--u)) calc(-5*var(--u)) rgba(0,0,0,.35),0 calc(1*var(--u)) calc(2*var(--u)) rgba(0,0,0,.14);transform:rotate(-.4deg)}
+.ctools .caja{border-color:#1B3A9C;color:#1B3A9C;background:rgba(255,255,255,.55)}
+.ctools .deal{color:#1B3A9C}
 /* tablero y controles: uno debajo del otro en teléfonos, lado a lado en pantallas anchas */
 .lay,.solo{flex:1;display:flex;flex-direction:column;gap:calc(12*var(--u));min-width:0}
 .board,.ctl{display:flex;flex-direction:column;gap:calc(12*var(--u));min-width:0}
@@ -201,6 +210,7 @@ if (!S.players) S.players = (((S.pool || {}).ju) || []).slice();
 if (!Array.isArray(S.hist)) S.hist = [];
 if (!Array.isArray(S.clubs)) S.clubs = [];
 if (S.club && !S.clubs.some((c) => c.code === S.club.code)) S.clubs.push({ code: S.club.code, name: S.club.name });
+S.clubs.forEach((c, i) => { if (!(c.c >= 0)) { const used = S.clubs.map((x) => x.c); let k = 0; while (k < 6 && used.indexOf(k) >= 0) k++; c.c = k < 6 ? k : i % 6; } });
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 const cur = () => S.games[view.type];
 
@@ -376,9 +386,9 @@ function record(g) {
   S.hist = [Object.assign({ id: id, t: Date.now(), type: g.type }, r)].concat(S.hist || []).slice(0, 500);
   g.recId = id;
 }
-function stats(type) {
+function stats(type, H) {
   const m = {};
-  (S.hist || []).forEach((r) => {
+  (H || S.hist || []).forEach((r) => {
     if (type && r.type !== type) return;
     (r.people || []).forEach((l, i) => l.forEach((n) => {
       const k = n.toLowerCase(), o = m[k] || (m[k] = { name: n, j: 0, g: 0 });
@@ -397,7 +407,7 @@ const bare = (r) => ({ id: r.id, t: r.t, type: r.type, sides: r.sides, scores: r
 function softRender() {
   const a = document.activeElement;
   if (a && a.tagName === 'INPUT') return;
-  if (view.screen === 'home' || view.screen === 'stats' || view.screen === 'players') render();
+  if (view.screen === 'home' || view.screen === 'stats' || view.screen === 'players' || view.screen === 'clubs') render();
 }
 // saca una partida del historial; si ya estaba en el club, avisa al servidor en la próxima subida
 function dropRec(id) {
@@ -416,7 +426,7 @@ async function sync() {
   try {
     const res = await post('/api/clubs/' + code + '/sync', { players: players, removed: rm, matches: pend.map(bare), deleted: del });
     if (!S.club || S.club.code !== code) return;
-    if (res.status === 404) { dropClub(code); view.cmsg = 'Ese club ya no existe.'; save(); return; }
+    if (res.status === 404) { dropClub(code); if (view.screen === 'stats') view = { screen: 'clubs', type: null }; view.cmsg = 'Ese club ya no existe.'; save(); return; }
     if (!res.ok) throw new Error('http ' + res.status);
     const d = await res.json();
     // el servidor manda; se conserva lo que se anotó o se borró mientras viajaba el pedido
@@ -450,7 +460,9 @@ function load(code) {
 }
 function switchTo(code) { stash(); load(code); netErr = false; view.f = ''; view.del = null; }
 function addClub(code, name, seed) {
-  S.clubs = (S.clubs || []).filter((c) => c.code !== code).concat([{ code: code, name: name }]).slice(-12);
+  const old = (S.clubs || []).filter((c) => c.code === code)[0];
+  S.clubs = (S.clubs || []).filter((c) => c.code !== code);
+  S.clubs = S.clubs.concat([{ code: code, name: name, c: old && old.c >= 0 ? old.c : freeColor() }]).slice(-12);
   if (seed) { S.cache = S.cache || {}; S.cache[code] = seed; }
 }
 // salir de un club lo saca de este teléfono; en internet sigue y se puede volver con el código
@@ -471,39 +483,63 @@ async function peekClub(code) {
     else if (!res.ok) throw new Error('http');
     else { const d = await res.json(); view.inv = { code: d.code, name: d.name, np: d.players.length, nm: d.matches.length }; view.cmsg = ''; }
   } catch (e) { view.cmsg = 'No hay conexión. Probá de nuevo en un rato.'; }
-  if (view.screen === 'stats') render();
+  if (view.screen === 'clubs') render();
 }
-function clubPanel() {
+// cada club tiene su color de papelito (sale del código, así es el mismo en todos los teléfonos) y su inicial
+const CLUBC = ['#FFE97A', '#FFC9D6', '#C8EBC5', '#BFE3F5', '#FFD3A6', '#DCCBF2'];
+// el color se elige al sumar el club: el primero que no esté usando otro de mis clubes
+function freeColor() {
+  const used = (S.clubs || []).map((c) => c.c);
+  for (let i = 0; i < CLUBC.length; i++) if (used.indexOf(i) < 0) return i;
+  return (S.clubs || []).length % CLUBC.length;
+}
+const clubColor = (code) => { const m = (S.clubs || []).filter((c) => c.code === code)[0]; return CLUBC[(m && m.c >= 0 ? m.c : freeColor()) % CLUBC.length]; };
+const badge = (name, color, size) => '<span class="cbadge" style="background:' + color + ';width:' + u(size) + ';height:' + u(size) + ';font-size:' + u(Math.round(size * 0.6)) + '">' + esc((String(name).trim()[0] || '?').toUpperCase()) + '</span>';
+function clubCard(code, name, k) {
+  const here = (S.club ? S.club.code : '') === code;
+  const d = here ? { players: S.players || [], hist: S.hist || [] } : (code ? (S.cache || {})[code] : S.own) || null;
+  const np = d ? (d.players || []).length : 0, nm = d ? (d.hist || []).length : 0, top = d ? stats('', d.hist || [])[0] : null;
+  let sub = code ? (d ? np + (np === 1 ? ' jugador' : ' jugadores') + ' · ' + nm + (nm === 1 ? ' partida' : ' partidas') : 'abrilo para traer su ranking') : 'sin compartir · ' + nm + (nm === 1 ? ' partida' : ' partidas');
+  if (top && top.g) sub += ' · va primero ' + top.name;
+  return '<button class="ccard' + (code ? '' : ' solo1') + (here ? ' here' : '') + '" data-a="center" data-v="' + code + '" style="' + (code ? 'background:' + clubColor(code) + ';' : '') + 'transform:rotate(' + (k % 2 ? 0.6 : -0.7) + 'deg)">' +
+    '<span class="row" style="gap:' + u(10) + '">' + (code ? badge(name, '#FBFAF2', 44) : '') + '<span class="b grow" style="font-size:' + u(30) + ';line-height:1.05;overflow:hidden;text-overflow:ellipsis">' + esc(name) + '</span></span>' +
+    '<span style="font-size:' + us(20) + ';line-height:1.15">' + esc(sub) + '</span>' +
+    '<span class="row between" style="margin-top:' + u(2) + '">' + (here ? '<span class="cstamp">anotando acá</span>' : '<span></span>') + '<span class="b" style="font-size:' + u(23) + '">ver ranking →</span></span></button>';
+}
+// pantalla «Clubes»: mis clubes como papelitos, y abajo crear uno o entrar con un código
+function vClubs() {
+  const mine = S.clubs || [];
   const msg = view.cmsg ? '<div class="aviso red" style="text-align:left">' + esc(view.cmsg) + '</div>' : '';
-  const c = S.club, mine = S.clubs || [];
-  let top = '';
-  if (c) {
-    const estado = syncing ? 'sincronizando…' : (netErr ? 'sin conexión: sube cuando vuelva' : ((S.hist || []).some((r) => !r.s) ? 'falta subir' : 'al día'));
-    top = '<div class="row between" style="gap:' + u(8) + ';align-items:center;flex-wrap:wrap"><div class="row" style="gap:' + u(10) + ';align-items:baseline"><span class="gris" style="font-size:' + us(20) + '">código</span><b style="font-size:' + u(27) + ';letter-spacing:.08em">' + c.code.slice(0, 4) + ' ' + c.code.slice(4) + '</b></div><button class="caja chipn" data-a="ccopy">' + (copied === 'code' ? '¡copiado!' : 'copiar código') + '</button></div>' +
-      '<div class="grid2"><button class="caja fluo" data-a="cinvite" style="font-size:' + u(25) + '">' + (copied === 'link' ? '¡enlace copiado!' : 'invitar amigos') + '</button><button class="caja" data-a="csync" style="font-size:' + u(25) + '">actualizar</button></div>' +
-      '<div class="' + (netErr ? 'red' : 'gris') + '" style="font-size:' + us(19) + ';text-align:right;line-height:1">' + estado + '</div>';
-  }
   let form;
   if (view.inv) {
-    form = '<div class="b" style="font-size:' + u(27) + ';line-height:1.1">Club «' + esc(view.inv.name) + '»</div><div class="gris" style="font-size:' + us(20) + '">' + view.inv.np + (view.inv.np === 1 ? ' jugador' : ' jugadores') + ' · ' + view.inv.nm + (view.inv.nm === 1 ? ' partida' : ' partidas') + '. Lo que tenés en «solo este teléfono» no se sube.</div>' +
+    form = '<div class="row" style="gap:' + u(10) + '">' + badge(view.inv.name, clubColor(view.inv.code), 44) + '<div class="b grow" style="font-size:' + u(28) + ';line-height:1.1">Club «' + esc(view.inv.name) + '»</div></div><div class="gris" style="font-size:' + us(20) + '">' + view.inv.np + (view.inv.np === 1 ? ' jugador' : ' jugadores') + ' · ' + view.inv.nm + (view.inv.nm === 1 ? ' partida' : ' partidas') + '. Lo que tenés en «solo este teléfono» no se sube.</div>' +
       '<div class="grid2"><button class="caja fluo" data-a="cjoin" style="font-size:' + u(25) + '">unirme</button><button class="caja" data-a="cform" data-v="" style="font-size:' + u(25) + '">ahora no</button></div>';
   } else if (view.cform === 'new') {
     form = '<label class="campo"><input id="clubname" placeholder="nombre del club nuevo" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" maxlength="30" aria-label="Nombre del club"></label>' +
-      '<div class="gris" style="font-size:' + us(19) + '">' + (c ? 'El club nuevo arranca vacío.' : 'Arranca con los jugadores y las partidas de «solo este teléfono».') + '</div>' +
+      '<div class="gris" style="font-size:' + us(19) + '">' + (S.club ? 'El club nuevo arranca vacío.' : 'Arranca con los jugadores y las partidas de «solo este teléfono».') + '</div>' +
       '<div class="grid2"><button class="caja fluo" data-a="cnew" style="font-size:' + u(25) + '">crear club</button><button class="caja" data-a="cform" data-v="" style="font-size:' + u(25) + '">cancelar</button></div>';
   } else if (view.cform === 'join') {
     form = '<label class="campo"><input id="clubcode" placeholder="código de 8 letras" autocomplete="off" autocapitalize="characters" enterkeyhint="search" maxlength="9" aria-label="Código del club" style="letter-spacing:.08em"></label>' +
       '<div class="grid2"><button class="caja fluo" data-a="cfind" style="font-size:' + u(25) + '">buscar</button><button class="caja" data-a="cform" data-v="" style="font-size:' + u(25) + '">cancelar</button></div>';
   } else {
-    form = '<div class="grid2"><button class="caja' + (mine.length ? '' : ' fluo') + '" data-a="cform" data-v="new" style="font-size:' + u(24) + '">crear un club</button><button class="caja" data-a="cform" data-v="join" style="font-size:' + u(24) + '">tengo un código</button></div>';
+    form = '<div class="grid2"><button class="caja fluo" data-a="cform" data-v="new" style="font-size:' + u(24) + '">crear un club</button><button class="caja" data-a="cform" data-v="join" style="font-size:' + u(24) + '">tengo un código</button></div>';
   }
-  const fila = (code, name, here) => '<div class="row between linea" style="gap:' + u(8) + ';padding:' + u(3) + ' 0;min-height:' + u(46) + '"><div class="b nw grow" style="font-size:' + u(26) + ';overflow:hidden;text-overflow:ellipsis">' + esc(name) + '</div>' +
-    (code && view.lv === code ? '<div class="row nw" style="gap:' + u(14) + '"><button class="deal red b" data-a="cleave" data-v="' + code + '">sí, salir</button><button class="deal" data-a="clv" data-v="">no</button></div>' :
-      (here ? '<span class="red b nw" style="font-size:' + u(22) + ';transform:rotate(-2deg)">estás acá</span>' : '<button class="caja chipn" data-a="center" data-v="' + code + '">entrar</button>') +
-      (code ? '<button class="deal" data-a="clv" data-v="' + code + '" style="color:var(--gris);font-size:' + us(20) + '" aria-label="Salir del club ' + esc(name) + '">salir</button>' : '')) + '</div>';
-  const lista = mine.length ? '<div class="col"><div class="gris" style="font-size:' + us(20) + '">mis clubes</div>' + mine.map((m) => fila(m.code, m.name, !!c && c.code === m.code)).join('') + fila('', 'Solo este teléfono', !c) + '</div>' : '';
-  const intro = mine.length ? '' : '<div class="b" style="font-size:' + u(27) + ';line-height:1.1">Club de amigos</div><div class="gris" style="font-size:' + us(20) + ';line-height:1.15">Un ranking compartido: todos anotan y ven lo mismo desde su teléfono.</div>';
-  return '<div class="clubbox">' + intro + top + lista + form + msg + '</div>';
+  return head('Clubes', mine.length ? 'tocá uno para ver su ranking y anotar ahí' : 'un ranking compartido con tus amigos', '') +
+    (mine.length ? '' : '<div class="aviso" style="text-align:left">En un club todos anotan y ven el mismo ranking desde su teléfono. Creá uno y pasá el código, o entrá al de un amigo.</div>') +
+    '<div class="duo" style="gap:' + u(16) + ' ' + u(26) + ';margin-top:' + u(6) + '">' + mine.map((m, k) => clubCard(m.code, m.name, k)).join('') + clubCard('', 'Solo este teléfono', mine.length) + '</div>' +
+    '<div class="spacer"></div><div class="clubbox">' + form + msg + '</div>';
+}
+// herramientas del club abierto: código, invitar, actualizar y salir
+function clubTools() {
+  const c = S.club;
+  if (!c) return '<div class="aviso" style="text-align:left">Lo que se anota acá queda solo en este teléfono, sin compartir.</div>';
+  const estado = syncing ? 'sincronizando…' : (netErr ? 'sin conexión: sube cuando vuelva' : ((S.hist || []).some((r) => !r.s) ? 'falta subir' : 'al día'));
+  return '<div class="ctools" style="background:' + clubColor(c.code) + '">' +
+    '<div class="row between" style="gap:' + u(8) + ';align-items:center;flex-wrap:wrap"><div class="row" style="gap:' + u(10) + ';align-items:baseline"><span style="font-size:' + us(20) + '">código</span><b style="font-size:' + u(27) + ';letter-spacing:.08em">' + c.code.slice(0, 4) + ' ' + c.code.slice(4) + '</b></div><button class="caja chipn" data-a="ccopy">' + (copied === 'code' ? '¡copiado!' : 'copiar código') + '</button></div>' +
+    '<div class="grid2"><button class="caja" data-a="cinvite" style="font-size:' + u(25) + '">' + (copied === 'link' ? '¡enlace copiado!' : 'invitar amigos') + '</button><button class="caja" data-a="csync" style="font-size:' + u(25) + '">actualizar</button></div>' +
+    '<div class="row between" style="gap:' + u(8) + ';align-items:baseline">' + (view.lv === c.code ? '<div class="row nw" style="gap:' + u(14) + '"><span class="b" style="font-size:' + us(20) + '">¿salir?</span><button class="deal b" data-a="cleave" data-v="' + c.code + '" style="color:#A3271F">sí, salir</button><button class="deal" data-a="clv" data-v="">no</button></div>' : '<button class="deal" data-a="clv" data-v="' + c.code + '" style="font-size:' + us(20) + '">salir de este club</button>') +
+    '<span class="nw" style="font-size:' + us(19) + (netErr ? ';color:#A3271F;font-weight:700' : '') + '">' + estado + '</span></div>' +
+    (view.cmsg ? '<div style="font-size:' + us(20) + ';color:#A3271F;font-weight:700">' + esc(view.cmsg) + '</div>' : '') + '</div>';
 }
 // racha actual de victorias de cada jugador (partidas seguidas ganadas, de la última hacia atrás)
 function rachas(type) {
@@ -527,7 +563,7 @@ function podio(t) {
 function vPlayers() {
   const list = S.players || [], st = {};
   stats().forEach((o) => { st[o.name.toLowerCase()] = o; });
-  return '<div class="solo">' + head('Jugadores', list.length === 1 ? '1 en la lista' : list.length + ' en la lista', '') +
+  return '<div class="solo">' + head('Jugadores', (S.club ? 'del club ' + S.club.name : 'de solo este teléfono'), '') +
     '<div class="row" style="gap:' + u(8) + ';align-items:flex-end"><label class="campo grow"><input id="nuevoj" placeholder="nombre nuevo" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="14" aria-label="Nombre del jugador nuevo"></label><button class="caja fluo" data-a="pnew" style="font-size:' + u(25) + '">agregar</button></div>' +
     (list.length ? '<div class="col">' + list.map((nm) => { const o = st[nm.toLowerCase()]; return '<div class="row between linea" style="gap:' + u(8) + ';padding:' + u(4) + ' 0"><div class="b nw grow" style="font-size:' + u(29) + ';overflow:hidden;text-overflow:ellipsis">' + esc(nm) + '</div><div class="gris nw" style="font-size:' + us(20) + '">' + (o ? 'jugó ' + o.j + ' · ganó ' + o.g : 'sin partidas') + '</div><button class="deal" data-a="pdel" data-v="' + esc(nm) + '" style="color:var(--gris);margin-left:' + u(6) + '" aria-label="Quitar a ' + esc(nm) + ' de la lista">quitar</button></div>'; }).join('') + '</div>' : '<div class="aviso">Todavía no hay nadie. Agregá a los que juegan siempre.</div>') +
     '<div class="spacer"></div><div class="aviso">Los nombres que escribas al armar una partida también se agregan acá. Quitar a alguien de la lista no borra sus partidas.</div></div>';
@@ -545,7 +581,7 @@ function vStats() {
       (view.del === r.id ? '<div class="row nw" style="gap:' + u(12) + '"><button class="deal red b" data-a="hdel" data-v="' + r.id + '">sí, borrar</button><button class="deal" data-a="hask" data-v="">no</button></div>' : '<button class="deal" data-a="hask" data-v="' + r.id + '" style="color:var(--gris)" aria-label="Borrar esta partida del historial">borrar</button>') + '</div></div>';
   };
   const rc = rachas(f);
-  return head(S.club ? S.club.name : 'Ranking', H.length === 1 ? '1 partida terminada' : H.length + ' partidas terminadas', S.club ? 'club' : '') + clubPanel() +
+  return '<div class="row head" style="gap:' + u(12) + '"><button class="caja back" data-a="go" data-v="clubs" aria-label="Volver a los clubes">←</button>' + (S.club ? badge(S.club.name, clubColor(S.club.code), 46) : '') + '<div class="col grow" style="min-width:0"><h1 style="overflow:hidden;text-overflow:ellipsis">' + esc(S.club ? S.club.name : 'Solo este teléfono') + '</h1><div class="gris nw" style="font-size:' + us(19) + '">ranking · ' + (H.length === 1 ? '1 partida terminada' : H.length + ' partidas terminadas') + '</div></div></div>' + clubTools() +
     (tipos.length > 1 ? '<div class="row" style="flex-wrap:wrap;gap:' + u(2) + ' ' + u(10) + '">' + pick('todos', !f, 'sfil', '', 'style="font-size:' + u(24) + '"') + tipos.map((k) => pick(TYPES[k].name.split(' ')[0].toLowerCase(), f === k, 'sfil', k, 'style="font-size:' + u(24) + '"')).join('') + '</div>' : '') +
     '<div class="lay"><div class="board">' +
     (tabla.length ? podio(tabla) + '<div class="st"><div class="gris c1">jugador</div><div class="gris c2">jugó</div><div class="gris c3">ganó</div><div class="gris c4">%</div>' + tabla.map((o, k) => { const r = rc[o.name.toLowerCase()] || 0; let pal = ''; if (o.g > 0 && o.g <= 25) { for (let q = 0; q < Math.ceil(o.g / 5); q++) pal += sq(o.g - q * 5); } return '<div class="b nw c1" style="overflow:hidden;text-overflow:ellipsis"><span class="gris" style="font-weight:400">' + (k + 1) + '.</span> ' + esc(o.name) + (r >= 2 ? ' <span class="red" style="font-size:' + us(19) + '">racha de ' + r + '</span>' : '') + '</div><div class="c2">' + o.j + '</div><div class="b c3">' + o.g + '</div><div class="b c4">' + Math.round(100 * o.g / o.j) + '</div>' + (pal ? '<div class="pal">' + pal + '</div>' : ''); }).join('') + '</div>' :
@@ -569,7 +605,7 @@ function vHome() {
     if (isIOS) hint = 'Para instalarla en el iPhone: tocá Compartir y elegí «Agregar a inicio».';
     else if (!installEvt && swOk) hint = 'Funciona sin conexión y se actualiza sola. Para instalarla, abrí el menú del navegador y elegí «Agregar a inicio».';
   }
-  return '<div class="row between" style="align-items:baseline"><div class="gris b">Anotador de cartas</div>' + (S.club ? '<div class="red b nw" style="font-size:' + u(22) + ';transform:rotate(-2deg);max-width:60%;overflow:hidden;text-overflow:ellipsis">club ' + esc(S.club.name) + '</div>' : '') + '</div>' +
+  return '<div class="row between" style="align-items:baseline"><div class="gris b">Anotador de cartas</div>' + ((S.clubs || []).length ? '<button class="deal red b nw" data-a="go" data-v="clubs" style="font-size:' + u(22) + ';transform:rotate(-2deg);max-width:62%;overflow:hidden;text-overflow:ellipsis">anotando en: ' + esc(S.club ? S.club.name : 'solo este teléfono') + '</button>' : '') + '</div>' +
     '<div class="col"><h1 class="big">¿A qué jugamos?</h1>' + UNDER + '</div>' +
     (live(lastG) ? '<button class="postit" data-a="resume" data-v="' + S.last + '"><span class="red b" style="font-size:' + u(20) + '">seguir la partida →</span><span class="b clamp2" style="font-size:' + u(30) + ';line-height:1.05">' + esc(summary(lastG)) + '</span></button>' : '') +
     '<div class="duo" style="row-gap:' + u(4) + ';margin-top:' + u(4) + '">' + Object.keys(TYPES).map((k) => {
@@ -577,7 +613,7 @@ function vHome() {
       return '<button class="game" data-a="' + (on ? 'resume' : 'setup') + '" data-v="' + k + '"><span class="ico">' + ICONS[k] + '</span><span class="col grow"><span class="b" style="font-size:' + u(30) + ';line-height:1">' + T.name + '</span><span class="gris" style="font-size:' + us(19) + '">' + T.desc + '</span></span><span class="tag' + (on ? ' on' : '') + '">' + (on ? 'en curso' : T.tag) + '</span></button>';
     }).join('') + '</div>' +
     '<div class="spacer"></div>' +
-    '<div class="grid2"><button class="caja" data-a="go" data-v="players" style="font-size:' + u(25) + '">jugadores</button><button class="caja" data-a="go" data-v="stats" style="font-size:' + u(25) + '">ranking</button></div>' +
+    '<div class="grid2"><button class="caja" data-a="go" data-v="players" style="font-size:' + u(25) + '">jugadores</button><button class="caja" data-a="go" data-v="clubs" style="font-size:' + u(25) + '">clubes</button></div>' +
     '<div class="row between" style="gap:' + u(10) + ';flex-wrap:wrap"><div class="row" style="gap:' + u(10) + '"><span class="gris" style="font-size:' + us(21) + '">escribir en</span>' + pick('hoja', tema() === 'hoja', 'tema', 'hoja', 'style="font-size:' + u(24) + '"') + pick('pizarrón', tema() === 'pizarron', 'tema', 'pizarron', 'style="font-size:' + u(24) + '"') + '</div>' +
     '<div class="row" style="gap:' + u(8) + '">' + (installEvt && !standalone() ? '<button class="caja" data-a="install" style="font-size:' + u(23) + ';min-height:' + u(44) + '">instalar</button>' : '') +
     '<button class="caja" data-a="share" style="font-size:' + u(23) + ';min-height:' + u(44) + '">' + (copied === 'app' ? '¡enlace copiado!' : 'compartir') + '</button></div></div>' +
@@ -739,7 +775,7 @@ function render() {
   if (view.screen === 'game' && !cur()) view = { screen: 'home', type: null };
   if (view.screen === 'setup' && !setup) view = { screen: 'home', type: null };
   const sc = view.screen;
-  app.innerHTML = sc === 'home' ? vHome() : (sc === 'setup' ? vSetup() : (sc === 'players' ? vPlayers() : (sc === 'stats' ? vStats() : VIEWS[view.type](cur()))));
+  app.innerHTML = sc === 'home' ? vHome() : (sc === 'setup' ? vSetup() : (sc === 'players' ? vPlayers() : (sc === 'stats' ? vStats() : (sc === 'clubs' ? vClubs() : VIEWS[view.type](cur())))));
   fresh = null;
   // Al terminar de dibujarse, los palitos nuevos quedan como trazos comunes. Así nunca queda uno
   // invisible si el teléfono no completa la animación (pasaba con el primer palito de cada cuadro).
@@ -813,7 +849,7 @@ const ACT = {
       // desde «solo este teléfono» el club nace con una copia de lo anotado; desde otro club, vacío
       addClub(d.code, d.name, S.club ? null : { players: (S.players || []).slice(), hist: (S.hist || []).map(bare) });
       switchTo(d.code);
-      view.cform = null; view.cmsg = ''; save(); render(); sync();
+      view = { screen: 'stats', type: null }; save(); render(); window.scrollTo(0, 0); sync();
     } catch (e) { view.cmsg = 'No hay conexión. Probá de nuevo en un rato.'; render(); }
   },
   cfind() {
@@ -827,12 +863,12 @@ const ACT = {
     const code = view.inv.code;
     addClub(code, view.inv.name);
     switchTo(code);
-    view.inv = null; view.cform = null; view.cmsg = ''; save(); render(); sync();
+    view = { screen: 'stats', type: null }; save(); render(); window.scrollTo(0, 0); sync();
   },
   // entrar a uno de mis clubes, o a «solo este teléfono» (código vacío)
   center(v) {
     if ((S.club ? S.club.code : '') !== (v || '')) switchTo(v || '');
-    view.cform = null; view.inv = null; view.lv = null; view.cmsg = ''; save(); render(); window.scrollTo(0, 0); sync();
+    view = { screen: 'stats', type: null }; save(); render(); window.scrollTo(0, 0); sync();
   },
   csync() { view.cmsg = ''; sync(); render(); },
   clv(v) { view.lv = v || null; render(); },
@@ -840,7 +876,7 @@ const ACT = {
     const m = (S.clubs || []).filter((c) => c.code === v)[0];
     if (!m) return;
     dropClub(v);
-    view.lv = null; view.cmsg = 'Saliste de «' + m.name + '». Sigue guardado en internet: podés volver con el código.'; save(); render();
+    view = { screen: 'clubs', type: null, cmsg: 'Saliste de «' + m.name + '». Sigue guardado en internet: podés volver con el código.' }; save(); render(); window.scrollTo(0, 0);
   },
   ccopy() { if (S.club) copyText(S.club.code, 'code'); },
   cinvite() {
@@ -1049,9 +1085,8 @@ function start(d) {
   let inv = '';
   try { inv = (new URLSearchParams(location.search).get('club') || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (location.search) history.replaceState(null, '', location.pathname); } catch (e) {}
   if (inv.length === 8) {
-    view = { screen: 'stats', type: null };
-    if (S.clubs.some((c) => c.code === inv)) { if (!S.club || S.club.code !== inv) { switchTo(inv); save(); } render(); }
-    else { view.cform = 'join'; peekClub(inv); }
+    if (S.clubs.some((c) => c.code === inv)) { if (!S.club || S.club.code !== inv) { switchTo(inv); save(); } view = { screen: 'stats', type: null }; render(); }
+    else { view = { screen: 'clubs', type: null, cform: 'join' }; peekClub(inv); }
   } else render();
   sync();
 }
