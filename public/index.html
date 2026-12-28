@@ -13,82 +13,102 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
 @font-face{font-family:Caveat;src:url(caveat.woff2) format("woff2");font-weight:400 700;font-display:swap}
-:root{--ink:#1B3A9C;--red:#A3271F;--gris:#5A5A5A;--fluo:#FFE97A;--papel:#FBFAF2}
+:root{--u:clamp(.7px,100vw/390,1.2px);--colw:calc(430*var(--u));--ink:#1B3A9C;--red:#A3271F;--gris:#5A5A5A;--fluo:#FFE97A;--papel:#FBFAF2}
 html,body{margin:0;min-height:100%}
-body{background:#D8D4C7;color:var(--ink);font-family:Caveat,"Segoe Print","Bradley Hand",cursive;font-size:22px;-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-text-size-adjust:100%}
+body{background:#D8D4C7;color:var(--ink);font-family:Caveat,"Segoe Print","Bradley Hand",cursive;font-size:calc(22*var(--u));-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-text-size-adjust:100%}
 button,input{font-family:inherit;color:inherit}
 button{cursor:pointer}
 h1,h2{margin:0;font-weight:700}
+/* pantallas anchas y altas (plegable abierto, tablet de pie): una columna más grande, sin pasarse del alto */
+@media (min-width:500px){:root{--u:clamp(.7px,min(100vw/390,100vh/800),1.45px)}}
+/* pantallas anchas y bajas (plegable apaisado, teléfono acostado): tablero y controles lado a lado */
+@media (min-width:600px) and (min-aspect-ratio:1/1){:root{--u:clamp(.7px,min(100vw/780,100vh/540),1.3px);--colw:calc(820*var(--u))}}
+@supports (height:100dvh){
+@media (min-width:500px){:root{--u:clamp(.7px,min(100vw/390,100dvh/800),1.45px)}}
+@media (min-width:600px) and (min-aspect-ratio:1/1){:root{--u:clamp(.7px,min(100vw/780,100dvh/540),1.3px)}}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-#app{position:relative;max-width:480px;min-height:100vh;min-height:100dvh;margin:0 auto;box-sizing:border-box;padding:calc(52px + env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:12px;box-shadow:0 0 24px rgba(0,0,0,.25);
-background-color:var(--papel);background-image:radial-gradient(circle at 11px 16px,#3A3A3A 5px,transparent 6px),linear-gradient(#CFC9B8,#CFC9B8),linear-gradient(rgba(60,105,190,.2) 1px,transparent 1px),linear-gradient(90deg,rgba(60,105,190,.2) 1px,transparent 1px);background-size:22px 32px,100% 1px,22px 22px,22px 22px;background-repeat:repeat-x,no-repeat,repeat,repeat;background-position:6px env(safe-area-inset-top),0 calc(36px + env(safe-area-inset-top)),0 14px,8px 0}
+#app{position:relative;width:100%;min-height:100vh;min-height:100dvh;margin:0 auto;box-sizing:border-box;padding:calc(calc(52*var(--u)) + env(safe-area-inset-top)) max(calc(22*var(--u)),env(safe-area-inset-right),calc(50% - var(--colw)/2)) calc(calc(22*var(--u)) + env(safe-area-inset-bottom)) max(calc(22*var(--u)),env(safe-area-inset-left),calc(50% - var(--colw)/2));display:flex;flex-direction:column;gap:calc(12*var(--u));box-shadow:0 0 calc(24*var(--u)) rgba(0,0,0,.25);
+background-color:var(--papel);background-image:radial-gradient(circle at calc(11*var(--u)) calc(16*var(--u)),#3A3A3A calc(5*var(--u)),transparent calc(6*var(--u))),linear-gradient(#CFC9B8,#CFC9B8),linear-gradient(rgba(60,105,190,.2) calc(1*var(--u)),transparent calc(1*var(--u))),linear-gradient(90deg,rgba(60,105,190,.2) calc(1*var(--u)),transparent calc(1*var(--u)));background-size:calc(22*var(--u)) calc(32*var(--u)),100% calc(1*var(--u)),calc(22*var(--u)) calc(22*var(--u)),calc(22*var(--u)) calc(22*var(--u));background-repeat:repeat-x,no-repeat,repeat,repeat;background-position:calc(6*var(--u)) env(safe-area-inset-top),0 calc(calc(36*var(--u)) + env(safe-area-inset-top)),0 calc(14*var(--u)),calc(8*var(--u)) 0}
 #grano{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply;z-index:5}
 .row{display:flex;align-items:center}.col{display:flex;flex-direction:column}.grow{flex:1;min-width:0}.between{justify-content:space-between}.c{align-items:center}
-.b{font-weight:700}.gris{color:var(--gris)}.red{color:var(--red)}.nw{white-space:nowrap}.f19{font-size:19px}
-.caja{border:2px solid var(--ink);border-radius:255px 14px 225px 14px/14px 225px 14px 255px;background:transparent;color:var(--ink);font-weight:700;font-size:26px;min-height:48px;padding:0 10px}
-.caja:active{transform:translateY(1px)}
-.fluo{background:var(--fluo);border-width:2.5px}
-.back{width:46px;height:44px;min-height:44px;font-size:30px;padding:0;flex:none}
-.head h1{font-size:40px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.note{font-size:26px;font-weight:700;color:var(--red);white-space:nowrap;transform:rotate(-4deg);margin-right:6px}
-.pick{position:relative;border:0;background:none;font-weight:700;font-size:30px;min-width:46px;height:46px;padding:0 8px;white-space:nowrap}
-.ring{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#C6352B;stroke-width:2.6;stroke-linecap:round;opacity:0;filter:url(#tinta);pointer-events:none}
+.b{font-weight:700}.gris{color:var(--gris)}.red{color:var(--red)}.nw{white-space:nowrap}.f19{font-size:calc(19*var(--u))}
+.caja{border:calc(2*var(--u)) solid var(--ink);border-radius:calc(255*var(--u)) calc(14*var(--u)) calc(225*var(--u)) calc(14*var(--u))/calc(14*var(--u)) calc(225*var(--u)) calc(14*var(--u)) calc(255*var(--u));background:transparent;color:var(--ink);font-weight:700;font-size:calc(26*var(--u));min-height:calc(48*var(--u));padding:0 calc(10*var(--u))}
+.caja:active{transform:translateY(calc(1*var(--u)))}
+.fluo{background:var(--fluo);border-width:calc(2.5*var(--u))}
+.back{width:calc(46*var(--u));height:calc(44*var(--u));min-height:calc(44*var(--u));font-size:calc(30*var(--u));padding:0;flex:none}
+.head h1{font-size:calc(40*var(--u));line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note{font-size:calc(26*var(--u));font-weight:700;color:var(--red);white-space:nowrap;transform:rotate(-4deg);margin-right:calc(6*var(--u))}
+.pick{position:relative;border:0;background:none;font-weight:700;font-size:calc(30*var(--u));min-width:calc(46*var(--u));height:calc(46*var(--u));padding:0 calc(8*var(--u));white-space:nowrap}
+.ring{position:absolute;inset:calc(-3*var(--u)) calc(-9*var(--u));width:calc(100% + calc(18*var(--u)));height:calc(100% + calc(6*var(--u)));fill:none;stroke:#C6352B;stroke-width:2.6;stroke-linecap:round;opacity:0;filter:url(#tinta);pointer-events:none}
 .ring.on{opacity:1}
-.sq{width:56px;height:56px;display:block;flex:none;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;filter:url(#tinta)}
-.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sq{width:calc(56*var(--u));height:calc(56*var(--u));display:block;flex:none;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;filter:url(#tinta)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(10*var(--u))}
 .spacer{flex:1}
-.linea{border-bottom:2px solid var(--ink)}
+.linea{border-bottom:calc(2*var(--u)) solid var(--ink)}
 /* inicio */
-.big{font-size:46px;line-height:1}
-.postit{align-self:center;width:min(296px,100%);box-sizing:border-box;padding:12px 16px 14px;border:0;text-align:left;background:var(--fluo);box-shadow:0 8px 10px -5px rgba(0,0,0,.38),0 1px 2px rgba(0,0,0,.18);transform:rotate(-1.6deg);display:flex;flex-direction:column;gap:2px}
-.game{display:flex;align-items:center;gap:12px;min-height:60px;border:0;background:none;text-align:left;padding:0;width:100%}
-.game .ico{width:40px;text-align:center;font-size:28px;font-weight:700;flex:none}
-.game svg{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;filter:url(#tinta)}
-.game .tag{font-size:21px;font-weight:700;color:var(--red);transform:rotate(-3deg);white-space:nowrap}
+.big{font-size:calc(46*var(--u));line-height:1}
+.postit{align-self:center;width:min(calc(296*var(--u)),100%);box-sizing:border-box;padding:calc(12*var(--u)) calc(16*var(--u)) calc(14*var(--u));border:0;text-align:left;background:var(--fluo);box-shadow:0 calc(8*var(--u)) calc(10*var(--u)) calc(-5*var(--u)) rgba(0,0,0,.38),0 calc(1*var(--u)) calc(2*var(--u)) rgba(0,0,0,.18);transform:rotate(-1.6deg);display:flex;flex-direction:column;gap:calc(2*var(--u))}
+.game{display:flex;align-items:center;gap:calc(12*var(--u));min-height:calc(60*var(--u));border:0;background:none;text-align:left;padding:0;width:100%}
+.game .ico{width:calc(40*var(--u));text-align:center;font-size:calc(28*var(--u));font-weight:700;flex:none}
+.game svg{width:calc(40*var(--u));height:calc(40*var(--u));fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;filter:url(#tinta)}
+.game .tag{font-size:calc(21*var(--u));font-weight:700;color:var(--red);transform:rotate(-3deg);white-space:nowrap}
 /* jugadores */
-.campo{display:flex;align-items:flex-end;gap:10px;height:52px}
-.campo input{flex:1;min-width:0;height:46px;box-sizing:border-box;background:transparent;border:0;border-bottom:2px solid var(--ink);border-radius:0;outline:0;padding:0 4px;font-size:32px;font-weight:700}
+.campo{display:flex;align-items:flex-end;gap:calc(10*var(--u));height:calc(52*var(--u))}
+.campo input{flex:1;min-width:0;height:calc(46*var(--u));box-sizing:border-box;background:transparent;border:0;border-bottom:calc(2*var(--u)) solid var(--ink);border-radius:0;outline:0;padding:0 calc(4*var(--u));font-size:calc(32*var(--u));font-weight:700}
 .campo input::placeholder{color:#8A8A8A;font-weight:400}
 /* truco */
 .tcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-.tcol{display:flex;flex-direction:column;gap:6px;padding:0 9px;min-width:0}
-.tcol.div{border-right:2px solid var(--ink)}
-.tname{text-align:center;font-size:32px;font-weight:700;line-height:1.1;text-decoration:underline;text-underline-offset:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tbody{position:relative;display:flex;gap:8px}
-.raya{position:absolute;left:-9px;right:-9px;top:177px;height:2px;background:var(--ink)}
-.stack{width:56px;display:flex;flex-direction:column;gap:4px}
-.num{font-weight:700;font-size:80px;line-height:.95}
-.lab{align-self:flex-end;font-size:19px}
-.amts{display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
+.tcol{display:flex;flex-direction:column;gap:calc(6*var(--u));padding:0 calc(9*var(--u));min-width:0}
+.tcol.div{border-right:calc(2*var(--u)) solid var(--ink)}
+.tname{text-align:center;font-size:calc(32*var(--u));font-weight:700;line-height:1.1;text-decoration:underline;text-underline-offset:calc(5*var(--u));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbody{position:relative;display:flex;gap:calc(8*var(--u))}
+.raya{position:absolute;left:calc(-9*var(--u));right:calc(-9*var(--u));top:calc(var(--tsq)*3 + calc(9*var(--u)));height:calc(2*var(--u));background:var(--ink)}
+.tcols{--tsq:calc(56*var(--u))}
+.tcols .sq{width:var(--tsq);height:var(--tsq)}
+.stack{width:var(--tsq);display:flex;flex-direction:column;gap:calc(4*var(--u))}
+.num{font-weight:700;font-size:calc(var(--tsq)*1.43);line-height:.95}
+.lab{align-self:flex-end;font-size:calc(19*var(--u))}
+.amts{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,2fr);margin:0 calc(6*var(--u))}
 .amts .pick{min-width:0;padding:0}
 /* tablas */
 .cols{display:grid}
-.pcol{display:flex;flex-direction:column;align-items:center;min-width:0;min-height:150px}
-.pcol+.pcol{border-left:2px solid var(--ink)}
-.pname{align-self:stretch;text-align:center;font-size:27px;font-weight:700;line-height:1.2;border-bottom:2px solid var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
-.old{font-size:24px;line-height:1.12;color:var(--gris);text-decoration:line-through;text-decoration-color:var(--ink);text-decoration-thickness:2px}
-.tot{font-size:50px;font-weight:700;line-height:1}
-.cat{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.chips{display:flex;flex-wrap:wrap;justify-content:flex-end}
-.chips .pick{min-width:44px;padding:0 4px}
+.pcol{display:flex;flex-direction:column;align-items:center;min-width:0;min-height:calc(150*var(--u))}
+.pcol+.pcol{border-left:calc(2*var(--u)) solid var(--ink)}
+.pname{align-self:stretch;text-align:center;font-size:calc(27*var(--u));font-weight:700;line-height:1.2;border-bottom:calc(2*var(--u)) solid var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 calc(2*var(--u))}
+.old{font-size:calc(24*var(--u));line-height:1.12;color:var(--gris);text-decoration:line-through;text-decoration-color:var(--ink);text-decoration-thickness:calc(2*var(--u))}
+.tot{font-size:calc(50*var(--u));font-weight:700;line-height:1}
+.cat{display:flex;align-items:center;justify-content:space-between;gap:calc(6*var(--u))}
+.chips{display:flex;flex-wrap:wrap;justify-content:flex-end;column-gap:calc(6*var(--u))}
+.chips .pick{min-width:calc(44*var(--u));padding:0 calc(4*var(--u))}
 .tabla{display:grid}
-.tabla>div{display:flex;align-items:baseline;justify-content:center;gap:5px;line-height:31px;height:31px;border-bottom:1.5px solid var(--ink);border-left:1.5px solid var(--ink);font-size:25px;font-weight:700;min-width:0}
+.tabla>div{display:flex;align-items:baseline;justify-content:center;gap:calc(5*var(--u));line-height:calc(31*var(--u));height:calc(31*var(--u));border-bottom:calc(1.5*var(--u)) solid var(--ink);border-left:calc(1.5*var(--u)) solid var(--ink);font-size:calc(25*var(--u));font-weight:700;min-width:0}
 .tabla>div.k{border-left:0}
-.tabla>div.h{height:auto;line-height:1.15;border-bottom-width:2px;border-left:0;font-size:26px;overflow:hidden;white-space:nowrap}
+.tabla>div.h{height:auto;line-height:1.15;border-bottom-width:calc(2*var(--u));border-left:0;font-size:calc(26*var(--u));overflow:hidden;white-space:nowrap}
 .tabla>div.hoy{background:var(--fluo)}
-.tabla>div.sum{height:auto;line-height:1.05;font-size:38px;border-bottom:0;border-left:0;border-top:2px solid var(--ink);margin-top:2px}
-.tabla small{font-size:18px;font-weight:400;color:var(--gris)}
+.tabla>div.sum{height:auto;line-height:1.05;font-size:calc(38*var(--u));border-bottom:0;border-left:0;border-top:calc(2*var(--u)) solid var(--ink);margin-top:calc(2*var(--u))}
+.tabla small{font-size:calc(18*var(--u));font-weight:400;color:var(--gris)}
 .step{display:flex;align-items:center;justify-content:flex-end}
-.step button{width:38px;height:44px;border:0;background:none;font-size:32px;font-weight:700;padding:0}
-.step b{width:24px;text-align:center;font-size:32px}
-.slot{width:30px;height:48px;box-sizing:border-box;border-bottom:2px solid #8A8A8A;text-align:center;font-size:46px;font-weight:700;line-height:46px}
+.step button{width:calc(38*var(--u));height:calc(44*var(--u));border:0;background:none;font-size:calc(32*var(--u));font-weight:700;padding:0}
+.step b{width:calc(24*var(--u));text-align:center;font-size:calc(32*var(--u))}
+.slot{width:calc(30*var(--u));height:calc(48*var(--u));box-sizing:border-box;border-bottom:calc(2*var(--u)) solid #8A8A8A;text-align:center;font-size:calc(46*var(--u));font-weight:700;line-height:calc(46*var(--u))}
 .slot.ok{border-color:transparent}
-.numin{width:74px;height:46px;box-sizing:border-box;background:transparent;border:0;border-bottom:2px solid var(--ink);border-radius:0;outline:0;text-align:center;font-size:32px;font-weight:700}
-.aviso{font-size:19px;color:var(--gris);text-align:center}
+.numin{width:calc(74*var(--u));height:calc(46*var(--u));box-sizing:border-box;background:transparent;border:0;border-bottom:calc(2*var(--u)) solid var(--ink);border-radius:0;outline:0;text-align:center;font-size:calc(32*var(--u));font-weight:700}
+.aviso{font-size:calc(19*var(--u));color:var(--gris);text-align:center}
+/* tablero y controles: uno debajo del otro en teléfonos, lado a lado en pantallas anchas */
+.lay,.solo{flex:1;display:flex;flex-direction:column;gap:calc(12*var(--u));min-width:0}
+.board,.ctl{display:flex;flex-direction:column;gap:calc(12*var(--u));min-width:0}
+.ctl{flex:1}
+.duo{display:flex;flex-direction:column}
+@media (min-width:600px) and (min-aspect-ratio:1/1){
+.lay{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:calc(30*var(--u));align-items:stretch}
+.solo{width:100%;max-width:calc(470*var(--u));margin:0 auto}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:calc(30*var(--u))}
+}
 </style>
 <svg id="grano" aria-hidden="true"><defs><filter id="fgrano" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2"></feTurbulence><feColorMatrix type="matrix" values="0 0 0 0 0.45 0 0 0 0 0.4 0 0 0 0 0.3 0 0 0 0.16 0"></feColorMatrix></filter><filter id="tinta"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" result="n"></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4"></feDisplacementMap></filter></defs><rect width="100%" height="100%" filter="url(#fgrano)"></rect></svg>
 <main id="app"></main>
@@ -136,8 +156,8 @@ function inis(names) {
   const first = names.map((n) => (n.trim()[0] || '?').toUpperCase());
   return names.map((n, i) => (first.filter((f) => f === first[i]).length > 1 ? n.trim().slice(0, 2) : first[i]));
 }
-const head = (t, sub, note) => '<div class="row head" style="gap:12px"><button class="caja back" data-a="home" aria-label="Volver a los juegos">←</button><div class="col grow"><h1>' + esc(t) + '</h1><div class="gris nw f19">' + esc(sub) + '</div></div><div class="note">' + esc(note || '') + '</div></div>';
-const foot = (g) => '<div class="grid2" style="margin-top:6px"><button class="caja" data-a="undo">deshacer</button><button class="caja" data-a="setup" data-v="' + g.type + '">partida nueva</button></div>';
+const head = (t, sub, note) => '<div class="row head" style="gap:calc(12*var(--u))"><button class="caja back" data-a="home" aria-label="Volver a los juegos">←</button><div class="col grow"><h1>' + esc(t) + '</h1><div class="gris nw f19">' + esc(sub) + '</div></div><div class="note">' + esc(note || '') + '</div></div>';
+const foot = (g) => '<div class="grid2" style="margin-top:calc(6*var(--u))"><button class="caja" data-a="undo">deshacer</button><button class="caja" data-a="setup" data-v="' + g.type + '">partida nueva</button></div>';
 
 function newGame(type, names, goal) {
   const z = () => names.map(() => 0);
@@ -170,11 +190,11 @@ function summary(g) {
 function vHome() {
   const lastG = S.last && S.games[S.last];
   return '<div class="gris b">Anotador de cartas</div>' +
-    '<div class="col"><h1 class="big">¿A qué jugamos?</h1><svg viewBox="0 0 260 12" style="width:250px;height:12px;fill:none;stroke:#C6352B;stroke-width:2.6;stroke-linecap:round;filter:url(#tinta)" aria-hidden="true"><path d="M3 6C50 2 110 9 160 5c35-3 70 2 96 1"/></svg></div>' +
-    (lastG ? '<button class="postit" data-a="resume" data-v="' + S.last + '"><span class="red b" style="font-size:20px">seguir la partida →</span><span class="b" style="font-size:30px;line-height:1.05">' + esc(summary(lastG)) + '</span></button>' : '') +
-    '<div class="col" style="gap:4px;margin-top:4px">' + Object.keys(TYPES).map((k) => {
+    '<div class="col"><h1 class="big">¿A qué jugamos?</h1><svg viewBox="0 0 260 12" style="width:calc(250*var(--u));height:calc(12*var(--u));fill:none;stroke:#C6352B;stroke-width:2.6;stroke-linecap:round;filter:url(#tinta)" aria-hidden="true"><path d="M3 6C50 2 110 9 160 5c35-3 70 2 96 1"/></svg></div>' +
+    (lastG ? '<button class="postit" data-a="resume" data-v="' + S.last + '"><span class="red b" style="font-size:calc(20*var(--u))">seguir la partida →</span><span class="b" style="font-size:calc(30*var(--u));line-height:1.05">' + esc(summary(lastG)) + '</span></button>' : '') +
+    '<div class="duo" style="row-gap:calc(4*var(--u));margin-top:calc(4*var(--u))">' + Object.keys(TYPES).map((k) => {
       const T = TYPES[k];
-      return '<button class="game" data-a="setup" data-v="' + k + '"><span class="ico">' + ICONS[k] + '</span><span class="col grow"><span class="b" style="font-size:30px;line-height:1">' + T.name + '</span><span class="gris f19">' + T.desc + '</span></span><span class="tag">' + T.tag + '</span></button>';
+      return '<button class="game" data-a="setup" data-v="' + k + '"><span class="ico">' + ICONS[k] + '</span><span class="col grow"><span class="b" style="font-size:calc(30*var(--u));line-height:1">' + T.name + '</span><span class="gris f19">' + T.desc + '</span></span><span class="tag">' + T.tag + '</span></button>';
     }).join('') + '</div>' +
     '<div class="spacer"></div>' +
     (swOk ? '<div class="aviso">Lista para usar sin conexión. Para instalarla, abrí el menú del navegador y elegí «Agregar a inicio».</div>' : '');
@@ -184,13 +204,13 @@ function vSetup() {
   const rows = [];
   for (let i = 0; i < setup.n; i++) {
     const ph = T.def ? T.def[i] : 'jugador ' + (i + 1);
-    rows.push('<label class="campo"><span class="b" style="width:26px;font-size:28px;line-height:1.3">' + (i + 1) + '.</span><input id="nombre' + i + '" data-f="name" data-i="' + i + '" value="' + esc(setup.names[i] || '') + '" placeholder="' + esc(ph) + '" autocomplete="off" autocapitalize="words" maxlength="14" aria-label="Nombre ' + (i + 1) + '"></label>');
+    rows.push('<label class="campo"><span class="b" style="width:calc(26*var(--u));font-size:calc(28*var(--u));line-height:1.3">' + (i + 1) + '.</span><input id="nombre' + i + '" data-f="name" data-i="' + i + '" value="' + esc(setup.names[i] || '') + '" placeholder="' + esc(ph) + '" autocomplete="off" autocapitalize="words" maxlength="14" aria-label="Nombre ' + (i + 1) + '"></label>');
   }
-  return '<div class="row head" style="gap:12px"><button class="caja back" data-a="home" aria-label="Volver a los juegos">←</button><div class="col grow"><div class="red b" style="font-size:20px">' + T.name + ', con ' + T.tag + '</div><h1>' + (T.who || '¿Quiénes juegan?') + '</h1></div></div>' +
-    (T.counts.length > 1 ? '<div class="row between"><div class="b" style="font-size:26px">Somos</div><div class="row" style="flex-wrap:wrap;justify-content:flex-end">' + T.counts.map((c) => pick(c, setup.n === c, 'count', c)).join('') + '</div></div>' : '') +
-    '<div class="col" style="gap:6px">' + rows.join('') + '</div>' +
-    (T.goals ? '<div class="row between" style="margin-top:6px"><div class="b" style="font-size:26px">' + T.goalLabel + '</div><div class="row">' + T.goals.map((c) => pick(c, setup.goal === c, 'goal', c)).join('') + '</div></div>' : '') +
-    '<div class="spacer"></div><button class="caja fluo" data-a="start" style="height:62px;font-size:32px">repartir y anotar →</button>';
+  return '<div class="solo"><div class="row head" style="gap:calc(12*var(--u))"><button class="caja back" data-a="home" aria-label="Volver a los juegos">←</button><div class="col grow"><div class="red b" style="font-size:calc(20*var(--u))">' + T.name + ', con ' + T.tag + '</div><h1>' + (T.who || '¿Quiénes juegan?') + '</h1></div></div>' +
+    (T.counts.length > 1 ? '<div class="row between"><div class="b" style="font-size:calc(26*var(--u))">Somos</div><div class="row" style="flex-wrap:wrap;justify-content:flex-end">' + T.counts.map((c) => pick(c, setup.n === c, 'count', c)).join('') + '</div></div>' : '') +
+    '<div class="col" style="gap:calc(6*var(--u))">' + rows.join('') + '</div>' +
+    (T.goals ? '<div class="row between" style="margin-top:calc(6*var(--u))"><div class="b" style="font-size:calc(26*var(--u))">' + T.goalLabel + '</div><div class="row">' + T.goals.map((c) => pick(c, setup.goal === c, 'goal', c)).join('') + '</div></div>' : '') +
+    '<div class="spacer"></div><button class="caja fluo" data-a="start" style="height:calc(62*var(--u));font-size:calc(32*var(--u))">repartir y anotar →</button></div>';
 }
 
 function vTruco(g) {
@@ -202,11 +222,11 @@ function vTruco(g) {
     const sc = g.scores[i];
     const m = Math.min(sc, 15);
     const malas = [0, 1, 2].map((k) => sq(m - k * 5)).join('');
-    const buenas = dos ? '<div style="height:6px"></div>' + [0, 1, 2].map((k) => sq(sc - 15 - k * 5)).join('') : '';
+    const buenas = dos ? '<div style="height:calc(6*var(--u))"></div>' + [0, 1, 2].map((k) => sq(sc - 15 - k * 5)).join('') : '';
     const phase = sc >= goal ? '¡ganaron!' : (dos ? (sc >= 15 ? 'en las buenas' : 'en las malas') : '');
     return '<div class="tcol' + (i === 0 ? ' div' : '') + '"><div class="tname">' + esc(g.names[i]) + '</div><div class="tbody">' + (dos ? '<div class="raya"></div>' : '') +
       '<div class="stack">' + malas + buenas + '</div>' +
-      '<div class="col grow"><div class="col c between" style="height:176px"><div class="col c"><div class="num">' + sc + '</div><div class="gris nw" style="font-size:20px">' + phase + '</div><div class="red b nw" style="min-height:26px">' + (g.pica && g.pend[i] ? 'pica +' + g.pend[i] : '') + '</div></div>' + (dos ? '<div class="gris lab">malas</div>' : '') + '</div>' + (dos ? '<div class="gris lab" style="margin-top:6px">buenas</div>' : '') + '</div>' +
+      '<div class="col grow"><div class="col c between" style="height:calc(var(--tsq)*3 + calc(8*var(--u)))"><div class="col c"><div class="num">' + sc + '</div><div class="gris nw" style="font-size:calc(20*var(--u))">' + phase + '</div><div class="red b nw" style="min-height:calc(26*var(--u))">' + (g.pica && g.pend[i] ? 'pica +' + g.pend[i] : '') + '</div></div>' + (dos ? '<div class="gris lab">malas</div>' : '') + '</div>' + (dos ? '<div class="gris lab" style="margin-top:calc(6*var(--u))">buenas</div>' : '') + '</div>' +
       '</div></div>';
   };
   const d = g.pend[0] - g.pend[1];
@@ -216,12 +236,12 @@ function vTruco(g) {
   const diff = g.scores[0] - g.scores[1];
   const status = g.scores.some((s) => s >= goal) ? '¡terminó!' : (diff === 0 ? 'empatados' : short[diff > 0 ? 0 : 1] + ' +' + Math.abs(diff));
   return head('Truco', 'a ' + goal + (g.pica ? ', en pica pica' : ''), status) +
-    '<div class="tcols">' + col(0) + col(1) + '</div><div class="spacer"></div>' +
-    '<div class="col"><div class="gris" style="font-size:20px">¿cuántos puntos?</div><div class="amts">' + [1, 2, 3, 4, 5, 6, 7, 'falta'].map((v) => pick(v, g.n === v, 'amt', v, v === 'falta' ? 'style="font-size:22px" aria-label="Falta envido, ' + falta + ' puntos"' : '')).join('') + '</div></div>' +
-    '<div class="grid2">' + [0, 1].map((i) => '<button class="caja fluo nw" data-a="tadd" data-v="' + i + '" style="height:60px;font-size:30px;padding:0;overflow:hidden">+' + amt + ' ' + esc(short[i]) + '</button>').join('') + '</div>' +
-    '<div class="row between">' + pick('pica pica', g.pica, 'pica', 1, 'style="font-size:27px"') + '<div class="row' + (g.pica ? '' : ' gris') + '">' + pick('con diferencia', g.pica && g.dif, 'dif', 1, 'style="font-size:21px;color:inherit"') + pick('sin diferencia', g.pica && !g.dif, 'dif', 0, 'style="font-size:21px;color:inherit"') + '</div></div>' +
-    '<div style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px"><button class="caja" data-a="undo" style="padding:0">deshacer</button>' +
-    (g.pica ? '<button class="caja fluo nw" data-a="picaclose" style="font-size:24px;padding:0;overflow:hidden">' + esc(picaText) + '</button>' : '<button class="caja" data-a="setup" data-v="truco">partida nueva</button>') + '</div>';
+    '<div class="lay"><div class="board"><div class="tcols">' + col(0) + col(1) + '</div></div><div class="ctl"><div class="spacer"></div>' +
+    '<div class="col"><div class="gris" style="font-size:calc(20*var(--u))">¿cuántos puntos?</div><div class="amts">' + [1, 2, 3, 4, 5, 6, 7, 'falta'].map((v) => pick(v, g.n === v, 'amt', v, v === 'falta' ? 'style="font-size:calc(22*var(--u))" aria-label="Falta envido, ' + falta + ' puntos"' : '')).join('') + '</div></div>' +
+    '<div class="grid2">' + [0, 1].map((i) => '<button class="caja fluo nw" data-a="tadd" data-v="' + i + '" style="height:calc(60*var(--u));font-size:calc(30*var(--u));padding:0;overflow:hidden">+' + amt + ' ' + esc(short[i]) + '</button>').join('') + '</div>' +
+    '<div class="row between" style="margin:0 calc(8*var(--u));gap:calc(10*var(--u))">' + pick('pica pica', g.pica, 'pica', 1, 'style="font-size:calc(27*var(--u))"') + '<div class="row' + (g.pica ? '' : ' gris') + '" style="gap:calc(12*var(--u))"><span class="nw" style="font-size:calc(21*var(--u))">diferencia:</span>' + pick('con', g.pica && g.dif, 'dif', 1, 'style="font-size:calc(24*var(--u));color:inherit" aria-label="Con diferencia"') + pick('sin', g.pica && !g.dif, 'dif', 0, 'style="font-size:calc(24*var(--u));color:inherit" aria-label="Sin diferencia"') + '</div></div>' +
+    '<div style="display:grid;grid-template-columns:calc(110*var(--u)) minmax(0,1fr);gap:calc(10*var(--u))"><button class="caja" data-a="undo" style="padding:0">deshacer</button>' +
+    (g.pica ? '<button class="caja fluo nw" data-a="picaclose" style="font-size:calc(24*var(--u));padding:0;overflow:hidden">' + esc(picaText) + '</button>' : '<button class="caja" data-a="setup" data-v="truco">partida nueva</button>') + '</div></div></div>';
 }
 
 function vEscoba(g) {
@@ -229,14 +249,14 @@ function vEscoba(g) {
   const totals = g.log.map(last);
   const hand = g.names.map((_, i) => g.esc[i] + Object.keys(g.picks).filter((k) => g.picks[k] === i).length);
   const win = Math.max.apply(null, totals) >= g.goal;
-  const cols = g.names.map((nm, i) => '<div class="pcol"><div class="pname">' + esc(nm) + '</div>' + g.log[i].slice(1, -1).slice(-3).map((v) => '<div class="old">' + v + '</div>').join('') + '<div class="tot">' + totals[i] + '</div><div class="red b" style="min-height:26px">' + (totals[i] >= g.goal ? '¡' + g.goal + '!' : (hand[i] ? '+' + hand[i] : '')) + '</div></div>').join('');
-  const cat = (key, label, hint) => '<div class="cat"><div class="col"><div class="b" style="font-size:27px;line-height:1">' + label + '</div><div class="gris nw" style="font-size:18px;line-height:1">' + hint + '</div></div><div class="chips">' + g.names.map((nm, i) => (key === 'esc' ? pick(g.esc[i] ? I[i] + '·' + g.esc[i] : I[i], g.esc[i] > 0, 'eesc', i, 'aria-label="Sumar una escoba a ' + esc(nm) + '"') : pick(I[i], g.picks[key] === i, 'epick', key + ':' + i, 'aria-label="' + label + ' para ' + esc(nm) + '"'))).join('') + '</div></div>';
+  const cols = g.names.map((nm, i) => '<div class="pcol"><div class="pname">' + esc(nm) + '</div>' + g.log[i].slice(1, -1).slice(-3).map((v) => '<div class="old">' + v + '</div>').join('') + '<div class="tot">' + totals[i] + '</div><div class="red b" style="min-height:calc(26*var(--u))">' + (totals[i] >= g.goal ? '¡' + g.goal + '!' : (hand[i] ? '+' + hand[i] : '')) + '</div></div>').join('');
+  const cat = (key, label, hint) => '<div class="cat"><div class="col"><div class="b" style="font-size:calc(27*var(--u));line-height:1">' + label + '</div><div class="gris nw" style="font-size:calc(18*var(--u));line-height:1">' + hint + '</div></div><div class="chips">' + g.names.map((nm, i) => (key === 'esc' ? pick(g.esc[i] ? I[i] + '·' + g.esc[i] : I[i], g.esc[i] > 0, 'eesc', i, 'aria-label="Sumar una escoba a ' + esc(nm) + '"') : pick(I[i], g.picks[key] === i, 'epick', key + ':' + i, 'aria-label="' + label + ' para ' + esc(nm) + '"'))).join('') + '</div></div>';
   const total = sum(hand);
   return head('Escoba de 15', 'a ' + g.goal + ' puntos', win ? '¡terminó!' : 'mano ' + g.log[0].length) +
-    '<div class="cols" style="grid-template-columns:repeat(' + n + ',minmax(0,1fr))">' + cols + '</div>' +
-    '<div class="col" style="gap:4px"><div class="row between linea" style="align-items:baseline"><h2 class="nw" style="font-size:' + (n > 4 ? 24 : 28) + 'px">¿Quién se lleva cada punto?</h2><div class="red b nw">' + total + (total === 1 ? ' punto' : ' puntos') + '</div></div>' +
+    '<div class="lay"><div class="board"><div class="cols" style="grid-template-columns:repeat(' + n + ',minmax(0,1fr))">' + cols + '</div></div><div class="ctl">' +
+    '<div class="col" style="gap:calc(4*var(--u))"><div class="row between linea" style="align-items:baseline"><h2 class="nw" style="font-size:calc(' + (n > 4 ? 24 : 28) + '*var(--u))">¿Quién se lleva cada punto?</h2><div class="red b nw">' + total + (total === 1 ? ' punto' : ' puntos') + '</div></div>' +
     cat('esc', 'Escobas', 'tocá para sumar una') + cat('cartas', 'Cartas', 'el que juntó más') + cat('oros', 'Oros', 'el que juntó más') + cat('siete', 'Siete de oro', 'el siete velo') + cat('setenta', 'Setenta', 'los mejores sietes') + '</div>' +
-    '<div class="spacer"></div><button class="caja fluo" data-a="eclose" style="height:60px;font-size:32px">cerrar la mano y sumar</button>' + foot(g);
+    '<div class="spacer"></div><button class="caja fluo" data-a="eclose" style="height:calc(60*var(--u));font-size:calc(32*var(--u))">cerrar la mano y sumar</button>' + foot(g) + '</div></div>';
 }
 
 function vEstratega(g) {
@@ -258,37 +278,37 @@ function vEstratega(g) {
   const totals = g.names.map((_, i) => sum(g.done.map((d) => pts(d.b[i], d.w[i]))));
   t += '<div class="sum k"><small>total</small></div>' + totals.map((v) => '<div class="sum">' + v + '</div>').join('');
   const asked = sum(g.bids), diff = asked - cards;
-  const step = (i, key, label, val) => '<div class="step"><span class="gris" style="font-size:20px;margin-right:2px">' + label + '</span><button class="red" data-a="estep" data-v="' + key + ':' + i + ':-1" aria-label="' + esc(g.names[i]) + ' ' + label + ' una menos">−</button><b>' + val + '</b><button data-a="estep" data-v="' + key + ':' + i + ':1" aria-label="' + esc(g.names[i]) + ' ' + label + ' una más">+</button></div>';
+  const step = (i, key, label, val) => '<div class="step"><span class="gris" style="font-size:calc(20*var(--u));margin-right:calc(2*var(--u))">' + label + '</span><button class="red" data-a="estep" data-v="' + key + ':' + i + ':-1" aria-label="' + esc(g.names[i]) + ' ' + label + ' una menos">−</button><b>' + val + '</b><button data-a="estep" data-v="' + key + ':' + i + ':1" aria-label="' + esc(g.names[i]) + ' ' + label + ' una más">+</button></div>';
   const best = Math.max.apply(null, totals);
   return head('Estratega', 'cumplir: 10 + manos · errar: 0', over ? '¡terminó!' : 'ronda ' + (round + 1) + ' de ' + R) +
-    '<div class="tabla" style="grid-template-columns:46px repeat(' + n + ',minmax(0,1fr))">' + t + '</div>' +
-    (over ? '<h2 class="red" style="font-size:30px;text-align:center">Ganó ' + esc(g.names.filter((_, i) => totals[i] === best).join(' y ')) + ' con ' + best + '</h2><div class="spacer"></div>' :
-      '<div class="row between linea" style="align-items:baseline"><h2 class="nw" style="font-size:26px">Pidieron ' + asked + ' de ' + cards + (cards === 1 ? ' mano' : ' manos') + '</h2><div class="red b nw">' + (diff === 0 ? 'justo' : (diff > 0 ? 'sobran ' + diff : 'faltan ' + (-diff))) + '</div></div>' +
-      '<div class="col" style="gap:2px">' + g.names.map((nm, i) => '<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px"><div class="b nw" style="font-size:27px;overflow:hidden;text-overflow:ellipsis">' + esc(nm) + '</div>' + step(i, 'bids', 'pide', g.bids[i]) + step(i, 'won', 'hizo', g.won[i]) + '</div>').join('') + '</div>' +
-      '<div class="spacer"></div><button class="caja fluo" data-a="rclose" style="height:60px;font-size:32px">cerrar la ronda y sumar</button>') + foot(g);
+    '<div class="lay"><div class="board"><div class="tabla" style="grid-template-columns:calc(46*var(--u)) repeat(' + n + ',minmax(0,1fr))">' + t + '</div></div><div class="ctl">' +
+    (over ? '<h2 class="red" style="font-size:calc(30*var(--u));text-align:center">Ganó ' + esc(g.names.filter((_, i) => totals[i] === best).join(' y ')) + ' con ' + best + '</h2><div class="spacer"></div>' :
+      '<div class="row between linea" style="align-items:baseline"><h2 class="nw" style="font-size:calc(26*var(--u))">Pidieron ' + asked + ' de ' + cards + (cards === 1 ? ' mano' : ' manos') + '</h2><div class="red b nw">' + (diff === 0 ? 'justo' : (diff > 0 ? 'sobran ' + diff : 'faltan ' + (-diff))) + '</div></div>' +
+      '<div class="col" style="gap:calc(2*var(--u))">' + g.names.map((nm, i) => '<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:calc(6*var(--u))"><div class="b nw" style="font-size:calc(27*var(--u));overflow:hidden;text-overflow:ellipsis">' + esc(nm) + '</div>' + step(i, 'bids', 'pide', g.bids[i]) + step(i, 'won', 'hizo', g.won[i]) + '</div>').join('') + '</div>' +
+      '<div class="spacer"></div><button class="caja fluo" data-a="rclose" style="height:calc(60*var(--u));font-size:calc(32*var(--u))">cerrar la ronda y sumar</button>') + foot(g) + '</div></div>';
 }
 
 function vChinchon(g) {
   const n = g.names.length, totals = g.log.map(last);
   const out = totals.map((t) => t >= g.goal);
   const alive = g.names.filter((_, i) => !out[i]);
-  const cols = g.names.map((nm, i) => '<div class="pcol"><div class="pname"' + (out[i] ? ' style="color:var(--red);text-decoration:line-through"' : '') + '>' + esc(nm) + '</div>' + g.log[i].slice(1, -1).slice(-3).map((v) => '<div class="old">' + v + '</div>').join('') + '<div class="tot"' + (out[i] ? ' style="color:var(--red)"' : '') + '>' + totals[i] + '</div><div class="red b" style="min-height:26px">' + (out[i] ? 'afuera' : '') + '</div></div>').join('');
-  const rows = g.names.map((nm, i) => (out[i] ? '' : '<div class="row between" style="gap:8px"><label for="pts' + i + '" class="b nw grow" style="font-size:27px;overflow:hidden;text-overflow:ellipsis">' + esc(nm) + '</label><button class="caja" data-a="cten" data-v="' + i + '" style="font-size:22px;min-height:44px" aria-label="' + esc(nm) + ' cortó, menos diez">−10</button><input class="numin" id="pts' + i + '" data-f="entry" data-i="' + i + '" value="' + esc(g.entry[i]) + '" inputmode="numeric" placeholder="0" autocomplete="off" maxlength="4"></div>')).join('');
+  const cols = g.names.map((nm, i) => '<div class="pcol"><div class="pname"' + (out[i] ? ' style="color:var(--red);text-decoration:line-through"' : '') + '>' + esc(nm) + '</div>' + g.log[i].slice(1, -1).slice(-3).map((v) => '<div class="old">' + v + '</div>').join('') + '<div class="tot"' + (out[i] ? ' style="color:var(--red)"' : '') + '>' + totals[i] + '</div><div class="red b" style="min-height:calc(26*var(--u))">' + (out[i] ? 'afuera' : '') + '</div></div>').join('');
+  const rows = g.names.map((nm, i) => (out[i] ? '' : '<div class="row between" style="gap:calc(8*var(--u))"><label for="pts' + i + '" class="b nw grow" style="font-size:calc(27*var(--u));overflow:hidden;text-overflow:ellipsis">' + esc(nm) + '</label><button class="caja" data-a="cten" data-v="' + i + '" style="font-size:calc(22*var(--u));min-height:calc(44*var(--u))" aria-label="' + esc(nm) + ' cortó, menos diez">−10</button><input class="numin" id="pts' + i + '" data-f="entry" data-i="' + i + '" value="' + esc(g.entry[i]) + '" inputmode="numeric" placeholder="0" autocomplete="off" maxlength="4"></div>')).join('');
   const fin = alive.length <= 1;
   return head('Chinchón', 'afuera a ' + g.goal, fin ? '¡terminó!' : 'mano ' + g.log[0].length) +
-    '<div class="cols" style="grid-template-columns:repeat(' + n + ',minmax(0,1fr))">' + cols + '</div>' +
-    (fin ? '<h2 class="red" style="font-size:30px;text-align:center">' + (alive.length ? 'Ganó ' + esc(alive[0]) : 'Se fueron todos') + '</h2><div class="spacer"></div>' :
-      '<div class="linea"><h2 style="font-size:28px">¿Con cuánto quedó cada uno?</h2></div><div class="col" style="gap:6px">' + rows + '</div><div class="spacer"></div><button class="caja fluo" data-a="cclose" style="height:60px;font-size:32px">cerrar la mano y sumar</button>') + foot(g);
+    '<div class="lay"><div class="board"><div class="cols" style="grid-template-columns:repeat(' + n + ',minmax(0,1fr))">' + cols + '</div></div><div class="ctl">' +
+    (fin ? '<h2 class="red" style="font-size:calc(30*var(--u));text-align:center">' + (alive.length ? 'Ganó ' + esc(alive[0]) : 'Se fueron todos') + '</h2><div class="spacer"></div>' :
+      '<div class="linea"><h2 style="font-size:calc(28*var(--u))">¿Con cuánto quedó cada uno?</h2></div><div class="col" style="gap:calc(6*var(--u))">' + rows + '</div><div class="spacer"></div><button class="caja fluo" data-a="cclose" style="height:calc(60*var(--u));font-size:calc(32*var(--u))">cerrar la mano y sumar</button>') + foot(g) + '</div></div>';
 }
 
 function vChancho(g) {
   const L = WORD.length;
   const rows = g.names.map((nm, i) => {
     const k = g.letters[i], out = k >= L, left = L - k;
-    return '<div class="col" style="gap:2px' + (out ? ';color:var(--red)' : '') + '"><div class="row between" style="align-items:baseline"><div class="b" style="font-size:30px;line-height:1' + (out ? ';text-decoration:line-through' : '') + '">' + esc(nm) + '</div><div class="b nw ' + (out || left === 1 ? 'red' : 'gris') + '" style="font-size:21px">' + (out ? '¡chancho!' : (k === 0 ? 'limpio' : (left === 1 ? 'le queda 1' : 'le quedan ' + left))) + '</div></div>' +
-      '<div class="row" style="align-items:flex-end;gap:5px">' + WORD.split('').map((ch, j) => '<div class="slot' + (j < k ? ' ok' : '') + '">' + (j < k ? ch : '') + '</div>').join('') + '<div class="grow"></div>' + (out ? '' : '<button class="caja fluo" data-a="chlose" data-v="' + i + '" style="font-size:25px;padding:0 12px" aria-label="' + esc(nm) + ' perdió la mano">perdió</button>') + '</div></div>';
+    return '<div class="col" style="gap:calc(2*var(--u))' + (out ? ';color:var(--red)' : '') + '"><div class="row between" style="align-items:baseline"><div class="b" style="font-size:calc(30*var(--u));line-height:1' + (out ? ';text-decoration:line-through' : '') + '">' + esc(nm) + '</div><div class="b nw ' + (out || left === 1 ? 'red' : 'gris') + '" style="font-size:calc(21*var(--u))">' + (out ? '¡chancho!' : (k === 0 ? 'limpio' : (left === 1 ? 'le queda 1' : 'le quedan ' + left))) + '</div></div>' +
+      '<div class="row" style="align-items:flex-end;gap:calc(5*var(--u))">' + WORD.split('').map((ch, j) => '<div class="slot' + (j < k ? ' ok' : '') + '">' + (j < k ? ch : '') + '</div>').join('') + '<div class="grow"></div>' + (out ? '' : '<button class="caja fluo" data-a="chlose" data-v="' + i + '" style="font-size:calc(25*var(--u));padding:0 calc(12*var(--u))" aria-label="' + esc(nm) + ' perdió la mano">perdió</button>') + '</div></div>';
   }).join('');
-  return head('Chancho', 'el que pierde la mano suma una letra', 'mano ' + (sum(g.letters) + 1)) + '<div class="col" style="gap:16px">' + rows + '</div><div class="spacer"></div>' + foot(g);
+  return head('Chancho', 'el que pierde la mano suma una letra', 'mano ' + (sum(g.letters) + 1)) + '<div class="duo" style="gap:calc(16*var(--u)) calc(30*var(--u))">' + rows + '</div><div class="spacer"></div>' + foot(g);
 }
 
 function vPalitos(g) {
@@ -296,9 +316,9 @@ function vPalitos(g) {
     const sc = g.scores[i], blocks = Math.max(1, Math.ceil(sc / 5));
     let s = '';
     for (let k = 0; k < blocks; k++) s += sq(sc - k * 5);
-    return '<div class="col linea" style="gap:4px;padding-bottom:8px"><div class="row between" style="gap:8px"><div class="b nw grow" style="font-size:30px;overflow:hidden;text-overflow:ellipsis">' + esc(nm) + '</div><div class="b" style="font-size:44px;line-height:1">' + sc + '</div><button class="caja" data-a="padd" data-v="' + i + ':-1" style="color:var(--red);border-color:var(--red);width:52px;padding:0" aria-label="Restar uno a ' + esc(nm) + '">−1</button><button class="caja fluo" data-a="padd" data-v="' + i + ':1" style="width:76px;font-size:32px;padding:0" aria-label="Sumar uno a ' + esc(nm) + '">+1</button></div><div class="row" style="flex-wrap:wrap;gap:4px">' + s + '</div></div>';
+    return '<div class="col linea" style="gap:calc(4*var(--u));padding-bottom:calc(8*var(--u))"><div class="row between" style="gap:calc(8*var(--u))"><div class="b nw grow" style="font-size:calc(30*var(--u));overflow:hidden;text-overflow:ellipsis">' + esc(nm) + '</div><div class="b" style="font-size:calc(44*var(--u));line-height:1">' + sc + '</div><button class="caja" data-a="padd" data-v="' + i + ':-1" style="color:var(--red);border-color:var(--red);width:calc(52*var(--u));padding:0" aria-label="Restar uno a ' + esc(nm) + '">−1</button><button class="caja fluo" data-a="padd" data-v="' + i + ':1" style="width:calc(76*var(--u));font-size:calc(32*var(--u));padding:0" aria-label="Sumar uno a ' + esc(nm) + '">+1</button></div><div class="row" style="flex-wrap:wrap;gap:calc(4*var(--u))">' + s + '</div></div>';
   }).join('');
-  return head('Palitos libres', 'rayitas de a cinco', '') + '<div class="col" style="gap:10px">' + rows + '</div><div class="spacer"></div>' + foot(g);
+  return head('Palitos libres', 'rayitas de a cinco', '') + '<div class="duo" style="gap:calc(10*var(--u)) calc(30*var(--u))">' + rows + '</div><div class="spacer"></div>' + foot(g);
 }
 
 const VIEWS = { truco: vTruco, escoba: vEscoba, estratega: vEstratega, chinchon: vChinchon, chancho: vChancho, palitos: vPalitos };
@@ -307,7 +327,24 @@ function render() {
   if (view.screen === 'game' && !cur()) view = { screen: 'home', type: null };
   if (view.screen === 'setup' && !setup) view = { screen: 'home', type: null };
   app.innerHTML = view.screen === 'home' ? vHome() : (view.screen === 'setup' ? vSetup() : VIEWS[view.type](cur()));
+  fit();
 }
+// En el truco, si la hoja no entra en el alto de la pantalla, achica los cuadraditos hasta que entre.
+function fit() {
+  const t = document.querySelector('.tcols');
+  if (!t) return;
+  t.style.removeProperty('--tsq');
+  const first = t.querySelector('.sq');
+  if (!first) return;
+  const over = document.documentElement.scrollHeight - window.innerHeight;
+  if (over <= 0) return;
+  const size = first.getBoundingClientRect().height;
+  const rows = t.querySelector('.stack').children.length > 3 ? 6 : 3;
+  t.style.setProperty('--tsq', Math.max(size * 0.72, size - over / rows - 1) + 'px');
+}
+let fitT = 0;
+window.addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(fit, 80); });
+try { document.fonts.ready.then(fit); } catch (e) {}
 
 // ---------- acciones ----------
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
