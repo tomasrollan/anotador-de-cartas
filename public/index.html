@@ -131,6 +131,7 @@ html[data-tema="pizarron"] #app{background-image:none}
 .compacto .tabla>div:not(.h):not(.sum){height:calc(27*var(--u));line-height:calc(27*var(--u))}
 .compacto .step button{height:calc(44*var(--u))}
 .compacto .pcol{min-height:calc(118*var(--u))}
+.compacto .board>.aviso{display:none}
 .compacto .fin{margin-top:calc(4*var(--u))}
 .deal{border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:calc(3*var(--u));padding:calc(9*var(--u)) calc(4*var(--u));margin:calc(-9*var(--u)) calc(-4*var(--u))}
 .chipn{font-size:calc(24*var(--u));min-height:calc(44*var(--u));padding:0 calc(12*var(--u));border-width:calc(1.5*var(--u))}
@@ -669,7 +670,26 @@ function vHome() {
     '<button class="caja" data-a="share" style="font-size:' + u(23) + ';min-height:' + u(44) + '">' + (copied === 'app' ? '¡enlace copiado!' : 'compartir') + '</button></div></div>' +
     (hint ? '<div class="aviso">' + hint + '</div>' : '');
 }
+// Truco: primero cuántos juegan (2, 4 o 6) y después quién va en cada equipo.
+function vSetupTruco() {
+  const T = TYPES.truco, k = setup.tn / 2, solo = setup.tn === 2;
+  const campo = (t, j) => '<label class="campo"><span class="b" style="width:' + u(22) + ';font-size:' + u(26) + ';line-height:1.3">' + (solo ? t + 1 : j + 1) + '.</span><input id="tp' + t + '_' + j + '" data-f="tp" data-i="' + t + ':' + j + '" value="' + esc(setup.tp[t][j] || '') + '" placeholder="' + (solo ? T.def[t].toLowerCase() : 'jugador') + '" autocomplete="off" autocapitalize="words" maxlength="14" aria-label="' + (solo ? 'Jugador ' + (t + 1) : 'Jugador ' + (j + 1) + ' del equipo ' + (t + 1)) + '"></label>';
+  const bloque = (t) => '<div class="col" style="gap:' + u(4) + ';min-width:0">' +
+    (solo ? '' : '<div class="red b" style="font-size:' + us(20) + ';line-height:1">equipo ' + (t + 1) + '</div><label class="campo"><input id="nombre' + t + '" data-f="name" data-i="' + t + '" value="' + esc(setup.names[t] || '') + '" placeholder="' + esc(T.def[t]) + '" autocomplete="off" autocapitalize="words" maxlength="14" aria-label="Nombre del equipo ' + (t + 1) + '" style="font-weight:700"></label>') +
+    Array.from({ length: k }, (_, j) => campo(t, j)).join('') + '</div>';
+  const usados = [], libres = [];
+  [0, 1].forEach((t) => { for (let j = 0; j < k; j++) { const v = (setup.tp[t][j] || '').trim().toLowerCase(); if (v) usados.push(v); else libres.push(1); } });
+  const pool = (S.players || []).filter((nm) => usados.indexOf(nm.toLowerCase()) < 0).slice(0, 12);
+  const chips = pool.length && libres.length ? '<div class="col" style="gap:' + u(4) + '"><div class="gris" style="font-size:' + us(19) + '">ya jugaron, tocá para sumarlos (va uno a cada equipo por vez):</div><div class="row" style="flex-wrap:wrap;gap:' + u(6) + ' ' + u(8) + '">' + pool.map((nm) => '<button class="caja chipn" data-a="usename" data-v="' + esc(nm) + '">' + esc(nm) + '</button>').join('') + '</div></div>' : '';
+  return '<div class="solo"><div class="row head" style="gap:' + u(12) + '"><button class="caja back" data-a="home" aria-label="Volver a los juegos">←</button><div class="col grow"><div class="red b" style="font-size:' + us(20) + '">' + T.name + ', con ' + T.tag + '</div><h1>¿Quiénes juegan?</h1></div></div>' +
+    '<div class="row between"><div class="b" style="font-size:' + u(26) + '">Somos</div><div class="row">' + [2, 4, 6].map((c) => pick(c, setup.tn === c, 'tn', c)).join('') + '</div></div>' +
+    '<div class="grid2" style="align-items:start">' + bloque(0) + bloque(1) + '</div>' +
+    '<div class="gris" style="font-size:' + us(19) + ';line-height:1.15">' + (solo ? 'Mano a mano. Los nombres son opcionales.' : 'Los nombres son opcionales: sirven para saber a quién le toca repartir y para el ranking.') + '</div>' + chips +
+    '<div class="row between" style="margin-top:' + u(6) + '"><div class="b" style="font-size:' + u(26) + '">' + T.goalLabel + '</div><div class="row">' + T.goals.map((c) => pick(c, setup.goal === c, 'goal', c)).join('') + '</div></div>' +
+    '<div class="spacer"></div><button class="caja fluo" data-a="start" style="height:' + u(62) + ';font-size:' + u(32) + '">repartir y anotar →</button></div>';
+}
 function vSetup() {
+  if (setup.type === 'truco') return vSetupTruco();
   const T = TYPES[setup.type];
   const rows = [];
   for (let i = 0; i < setup.n; i++) {
@@ -702,7 +722,7 @@ function vTruco(g) {
     const buenas = dos ? '<div style="height:' + u(6) + '"></div>' + [0, 1, 2].map((k) => sq(sc - 15 - k * 5, 15 + k * 5, i)).join('') : '';
     const phase = sc >= goal ? '¡ganaron!' : (dos ? (sc >= 15 ? 'en las buenas' : 'en las malas') : '');
     const pop = fresh && fresh[i] !== undefined ? ' pop' : '';
-    return '<div class="tcol' + (i === 0 ? ' div' : '') + (over ? '' : ' tap" role="button" tabindex="0" data-a="tadd" data-v="' + i + '" aria-label="Sumar ' + amtDe(i) + ' a ' + esc(g.names[i])) + '"><div class="tname">' + mazoSi(g, i) + esc(g.names[i]) + '</div><div class="tbody">' + (dos ? '<div class="raya"></div>' : '') +
+    return '<div class="tcol' + (i === 0 ? ' div' : '') + (over ? '' : ' tap" role="button" tabindex="0" data-a="tadd" data-v="' + i + '" aria-label="Sumar ' + amtDe(i) + ' a ' + esc(g.names[i])) + '"><div class="tname">' + mazoSi(g, i) + esc(g.names[i]) + '</div>' + (g.teams && g.teams[i].length > 1 ? '<div class="gris nw" style="font-size:' + us(19) + ';line-height:1;text-align:center;overflow:hidden;text-overflow:ellipsis;margin-bottom:' + u(4) + '">' + esc(g.teams[i].map(corto).join(' · ')) + '</div>' : '') + '<div class="tbody">' + (dos ? '<div class="raya"></div>' : '') +
       '<div class="stack">' + malas + buenas + '</div>' +
       '<div class="col grow"><div class="col c between" style="height:calc(var(--tsq)*3 + ' + u(8) + ')"><div class="col c"><div class="num' + pop + '">' + sc + '</div><div class="gris nw" style="font-size:' + us(20) + '">' + phase + '</div><div class="red b nw" style="min-height:' + u(26) + '">' + (g.pica && g.pend[i] ? 'pica +' + g.pend[i] : '') + '</div></div>' + (dos ? '<div class="gris lab">malas</div>' : '') + '</div>' + (dos ? '<div class="gris lab" style="margin-top:' + u(6) + '">buenas</div>' : '') + '</div>' +
       '</div></div>';
@@ -869,6 +889,14 @@ const ACT = {
   setup(v) {
     const T = TYPES[v], old = S.games[v];
     const prev = old ? seatsOf(old) : [];
+    if (v === 'truco') {
+      const tn = old ? (old.tn || (old.teams ? Math.max(old.teams[0].length, old.teams[1].length) * 2 : 4)) : 4;
+      setup = { type: v, n: 2, tn: tn, goal: old ? old.goal : T.goal,
+        names: old && tn !== 2 ? old.names.map((nm) => (T.def.indexOf(nm) >= 0 ? '' : nm)) : ['', ''],
+        tp: old && old.teams ? old.teams.map((l) => l.map((nm) => (esDefault(nm) ? '' : nm))) : [[], []] };
+      view = { screen: 'setup', type: v }; render(); window.scrollTo(0, 0);
+      return;
+    }
     setup = { type: v, n: old ? prev.length : T.n, names: prev.map((nm) => (/^Jugador \d+$/.test(nm) || (T.def && T.def.indexOf(nm) >= 0) ? '' : nm)), goal: old ? old.goal : T.goal, pairs: !!(old && old.seats), teams: old && old.teams ? old.teams.map((t) => t.slice()) : [[], []] };
     view = { screen: 'setup', type: v }; render(); window.scrollTo(0, 0);
   },
@@ -880,6 +908,7 @@ const ACT = {
     const ng = newGame(g.type, g.names.slice(), g.goal);
     if (g.seats) ng.seats = g.seats.slice();
     if (g.teams) ng.teams = g.teams.map((t) => t.slice());
+    if (g.tn) ng.tn = g.tn;
     ng.deal = g.deal || 0; passDeal(ng);
     S.games[g.type] = ng; S.last = g.type;
     save(); render(); window.scrollTo(0, 0);
@@ -1005,11 +1034,35 @@ const ACT = {
   count(v) { setup.n = +v; render(); },
   pairs(v) { setup.pairs = v === '1'; render(); },
   usename(v) {
+    if (setup.type === 'truco') {
+      // va llenando un lugar de cada equipo por vez
+      const k = setup.tn / 2;
+      for (let j = 0, done = false; j < k && !done; j++) for (let t = 0; t < 2 && !done; t++) { if (!(setup.tp[t][j] || '').trim()) { setup.tp[t][j] = v; done = true; } }
+      render(); return;
+    }
     for (let i = 0; i < setup.n; i++) { if (!(setup.names[i] || '').trim()) { setup.names[i] = v; break; } }
     render();
   },
   goal(v) { setup.goal = +v; render(); },
+  tn(v) { setup.tn = +v; render(); },
   start() {
+    if (setup.type === 'truco') {
+      const TT = TYPES.truco, k = setup.tn / 2, solo = setup.tn === 2;
+      const typedP = [0, 1].map((t) => Array.from({ length: k }, (_, j) => (setup.tp[t][j] || '').trim()));
+      // los lugares sin nombre quedan como «Jugador N», así el mazo igual va pasando de a uno
+      const teams = typedP.map((l, t) => l.map((nm, j) => nm || 'Jugador ' + (j * 2 + t + 1)));
+      const eq = [0, 1].map((t) => (setup.names[t] || '').trim());
+      const g = newGame('truco', [0, 1].map((t) => (solo ? typedP[t][0] || TT.def[t] : eq[t] || TT.def[t])), setup.goal);
+      g.tn = setup.tn;
+      if (typedP.some((l) => l.some(Boolean)) || !solo) g.teams = teams;
+      const typedEq = solo ? [] : eq.filter(Boolean);
+      S.pool = S.pool || {};
+      S.pool.eq = typedEq.concat((S.pool.eq || []).filter((o) => !typedEq.some((t) => t.toLowerCase() === o.toLowerCase()))).slice(0, 12);
+      if (typedP[0].concat(typedP[1]).filter(Boolean).map(addPlayer).some(Boolean)) setTimeout(sync, 0);
+      S.games.truco = g; S.last = 'truco'; view = { screen: 'game', type: 'truco' }; setup = null;
+      save(); render(); window.scrollTo(0, 0);
+      return;
+    }
     const T = TYPES[setup.type], names = [];
     for (let i = 0; i < setup.n; i++) names.push((setup.names[i] || '').trim() || (T.def ? T.def[i] : 'Jugador ' + (i + 1)));
     // recuerda los nombres escritos para ofrecerlos la próxima vez
@@ -1131,6 +1184,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('input', (e) => {
   const el = e.target, i = +el.dataset.i;
   if (el.dataset.f === 'name' && setup) setup.names[i] = el.value;
+  if (el.dataset.f === 'tp' && setup) { const q = el.dataset.i.split(':'); setup.tp[+q[0]][+q[1]] = el.value; }
   if (el.dataset.f === 'entry' && cur()) { cur().entry[i] = el.value.replace(/[^0-9-]/g, ''); save(); }
 });
 
