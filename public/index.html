@@ -163,6 +163,12 @@ html[data-tema="pizarron"] .ccard.solo1 .cstamp{color:var(--red);border-color:va
 .ctools{display:flex;flex-direction:column;gap:calc(8*var(--u));color:#1B3A9C;padding:calc(12*var(--u)) calc(14*var(--u)) calc(10*var(--u));box-shadow:0 calc(8*var(--u)) calc(10*var(--u)) calc(-5*var(--u)) rgba(0,0,0,.35),0 calc(1*var(--u)) calc(2*var(--u)) rgba(0,0,0,.14);transform:rotate(-.4deg)}
 .ctools .caja{border-color:#1B3A9C;color:#1B3A9C;background:rgba(255,255,255,.55)}
 .ctools .deal{color:#1B3A9C}
+.mazo{flex:none;display:inline-block;width:calc(17*var(--u));height:calc(20*var(--u));margin-right:calc(4*var(--u));vertical-align:calc(-3*var(--u));fill:var(--fluo);stroke:var(--red);stroke-width:2.2;stroke-linejoin:round;filter:url(#tinta)}
+.rep{display:inline-flex;align-items:center;gap:calc(8*var(--u));flex:0 1 auto;min-width:0;min-height:calc(46*var(--u));padding:calc(2*var(--u)) calc(12*var(--u));border:calc(2.5*var(--u)) solid var(--red);border-radius:255px 14px 225px 14px/14px 225px 14px 255px;background:none;color:var(--red);font-size:calc(24*var(--u));transform:rotate(-1.2deg)}
+.rep b{font-size:calc(28*var(--u))}
+.rep small{font-size:max(calc(19*var(--u)),14.5px)}
+.rep .mazo{width:calc(24*var(--u));height:calc(28*var(--u));margin:0}
+.rep:active{background:rgba(255,233,122,.4)}
 /* tablero y controles: uno debajo del otro en teléfonos, lado a lado en pantallas anchas */
 .lay,.solo{flex:1;display:flex;flex-direction:column;gap:calc(12*var(--u));min-width:0}
 .board,.ctl{display:flex;flex-direction:column;gap:calc(12*var(--u));min-width:0}
@@ -248,7 +254,7 @@ function inis(names) {
 // en los encabezados angostos, «Jugador 3» se abrevia para que no queden todos iguales al cortarse
 const corto = (nm) => nm.replace(/^Jugador (\d+)$/, 'Jug. $1');
 const y = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + last(a) : a[0] || '');
-const head = (t, sub, note, extra) => '<div class="row head" style="gap:' + u(12) + '"><button class="caja back" data-a="home" aria-label="Volver a los juegos">←</button><div class="col grow"><h1>' + esc(t) + '</h1><div class="gris nw" style="font-size:' + us(19) + '">' + esc(sub) + (extra ? (sub ? ' · ' : '') + extra : '') + '</div></div><div class="note">' + esc(note || '') + '</div></div>';
+const head = (t, sub, note, extra) => '<div class="row head" style="gap:' + u(12) + '"><button class="caja back" data-a="home" aria-label="Volver a los juegos">←</button><div class="col grow"><h1>' + esc(t) + '</h1><div class="gris nw" style="font-size:' + us(19) + '">' + esc(sub) + '' + '</div></div><div class="note">' + esc(note || '') + '</div></div>' + (extra ? dealBar(extra) : '');
 
 function isOver(g) {
   if (g.type === 'truco') return g.scores.some((s) => s >= g.goal);
@@ -266,7 +272,13 @@ function faltaPts(g, i) {
   return g.goal - top;
 }
 // ---------- quién reparte ----------
-const seatsOf = (g) => g.seats || g.names;
+// en el truco con jugadores cargados, el mazo va pasando de a uno, alternando equipos
+const seatsOf = (g) => {
+  if (g.type === 'truco' && g.teams && g.teams[0].length && g.teams[0].length === g.teams[1].length) {
+    const o = []; g.teams[0].forEach((p, i) => { o.push(p); o.push(g.teams[1][i]); }); return o;
+  }
+  return g.seats || g.names;
+};
 function aliveSeat(g, k) {
   if (g.type === 'chinchon') return last(g.log[k]) < g.goal;
   if (g.type === 'chancho') return g.letters[k] < WORD.length;
@@ -279,7 +291,16 @@ function passDeal(g) {
   g.deal = d;
 }
 const dealer = (g) => { const s = seatsOf(g); return s[(g.deal || 0) % s.length]; };
-const dealBtn = (g) => '<button class="deal" data-a="deal" aria-label="Reparte ' + esc(dealer(g)) + '. Tocá para pasarle el mazo al siguiente.">reparte ' + esc(dealer(g)) + '</button>';
+// en qué columna (jugador o equipo) está el que reparte
+const dealSide = (g) => { const n = seatsOf(g).length; return ((g.deal || 0) % n) % g.names.length; };
+const MAZO = '<svg class="mazo" viewBox="0 0 26 30" aria-hidden="true"><rect x="8" y="3" width="15" height="21" rx="2.5" transform="rotate(12 15 13)"/><rect x="3" y="6" width="15" height="21" rx="2.5"/></svg>';
+const mazoSi = (g, i) => (!isOver(g) && dealSide(g) === i ? MAZO : '');
+// tira bien visible con quién reparte; se toca para pasarle el mazo al siguiente
+function dealBar(g) {
+  const quien = dealer(g), lado = g.names[dealSide(g)];
+  return '<div class="row between" style="gap:' + u(8) + '"><button class="rep" data-a="deal" aria-label="Reparte ' + esc(quien) + '. Tocá para pasarle el mazo al siguiente.">' + MAZO + '<span class="nw" style="overflow:hidden;text-overflow:ellipsis">reparte <b>' + esc(quien) + '</b>' + (lado !== quien ? ' <small>(' + esc(lado) + ')</small>' : '') + '</span></button>' +
+    '<span class="gris" style="flex:1 1 0;min-width:' + u(78) + ';font-size:' + us(19) + ';line-height:1.05;text-align:right">' + (g.type === 'truco' ? 'tocalo al terminar la mano' : 'pasa solo al cerrar la mano') + '</span></div>';
+}
 const started = (g) => !!(g.hist && g.hist.length);
 const live = (g) => !!g && started(g) && !isOver(g);
 
@@ -681,7 +702,7 @@ function vTruco(g) {
     const buenas = dos ? '<div style="height:' + u(6) + '"></div>' + [0, 1, 2].map((k) => sq(sc - 15 - k * 5, 15 + k * 5, i)).join('') : '';
     const phase = sc >= goal ? '¡ganaron!' : (dos ? (sc >= 15 ? 'en las buenas' : 'en las malas') : '');
     const pop = fresh && fresh[i] !== undefined ? ' pop' : '';
-    return '<div class="tcol' + (i === 0 ? ' div' : '') + (over ? '' : ' tap" role="button" tabindex="0" data-a="tadd" data-v="' + i + '" aria-label="Sumar ' + amtDe(i) + ' a ' + esc(g.names[i])) + '"><div class="tname">' + esc(g.names[i]) + '</div><div class="tbody">' + (dos ? '<div class="raya"></div>' : '') +
+    return '<div class="tcol' + (i === 0 ? ' div' : '') + (over ? '' : ' tap" role="button" tabindex="0" data-a="tadd" data-v="' + i + '" aria-label="Sumar ' + amtDe(i) + ' a ' + esc(g.names[i])) + '"><div class="tname">' + mazoSi(g, i) + esc(g.names[i]) + '</div><div class="tbody">' + (dos ? '<div class="raya"></div>' : '') +
       '<div class="stack">' + malas + buenas + '</div>' +
       '<div class="col grow"><div class="col c between" style="height:calc(var(--tsq)*3 + ' + u(8) + ')"><div class="col c"><div class="num' + pop + '">' + sc + '</div><div class="gris nw" style="font-size:' + us(20) + '">' + phase + '</div><div class="red b nw" style="min-height:' + u(26) + '">' + (g.pica && g.pend[i] ? 'pica +' + g.pend[i] : '') + '</div></div>' + (dos ? '<div class="gris lab">malas</div>' : '') + '</div>' + (dos ? '<div class="gris lab" style="margin-top:' + u(6) + '">buenas</div>' : '') + '</div>' +
       '</div></div>';
@@ -701,7 +722,7 @@ function vTruco(g) {
     '<div class="row between" style="margin:0 ' + u(8) + ';gap:' + u(10) + '">' + pick('pica pica', g.pica, 'pica', 1, 'style="font-size:' + u(27) + '"') + '<div class="row' + (g.pica ? '' : ' gris') + '" style="gap:' + u(12) + '"><span class="nw" style="font-size:' + us(21) + '">diferencia:</span>' + pick('con', g.pica && g.dif, 'dif', 1, 'style="font-size:' + u(24) + ';color:inherit" aria-label="Con diferencia"') + pick('sin', g.pica && !g.dif, 'dif', 0, 'style="font-size:' + u(24) + ';color:inherit" aria-label="Sin diferencia"') + '</div></div>' +
     (g.pica ? '<button class="caja fluo nw" data-a="picaclose" style="font-size:' + u(26) + ';padding:0;overflow:hidden">' + esc(picaText) + '</button>' : '') +
     foot(g);
-  return head('Truco', 'a ' + goal + (g.pica ? ', en pica pica' : ''), status) +
+  return head('Truco', 'a ' + goal + (g.pica ? ', en pica pica' : ''), status, over ? '' : g) +
     '<div class="lay"><div class="board"><div class="tcols">' + col(0) + col(1) + '</div>' + (over ? '' : (gana ? '<div class="aviso red">en las malas, la falta vale la partida: tocá al que ganó</div>' : (g.hist.length > 2 ? '' : '<div class="aviso">tocá un lado para sumarle +' + amtDe(0) + '</div>'))) + '</div><div class="ctl">' + ctl + '</div></div>';
 }
 
@@ -710,14 +731,14 @@ function vEscoba(g) {
   const totals = g.log.map(last);
   const hand = g.names.map((_, i) => g.esc[i] + Object.keys(g.picks).filter((k) => g.picks[k] === i).length);
   const over = isOver(g), best = Math.max.apply(null, totals);
-  const cols = g.names.map((nm, i) => '<div class="pcol"><div class="pname">' + esc(n > 3 ? corto(nm) : nm) + '</div>' + g.log[i].slice(1, -1).slice(-3).map((v) => '<div class="old">' + v + '</div>').join('') + '<div class="tot">' + totals[i] + '</div><div class="red b" style="min-height:' + u(26) + '">' + (totals[i] >= g.goal ? '¡' + g.goal + '!' : (hand[i] ? '+' + hand[i] : '')) + '</div></div>').join('');
+  const cols = g.names.map((nm, i) => '<div class="pcol"><div class="pname">' + mazoSi(g, i) + esc(n > 3 ? corto(nm) : nm) + '</div>' + g.log[i].slice(1, -1).slice(-3).map((v) => '<div class="old">' + v + '</div>').join('') + '<div class="tot">' + totals[i] + '</div><div class="red b" style="min-height:' + u(26) + '">' + (totals[i] >= g.goal ? '¡' + g.goal + '!' : (hand[i] ? '+' + hand[i] : '')) + '</div></div>').join('');
   const cat = (key, label, hint) => '<div class="cat"><div class="col"><div class="b" style="font-size:' + u(27) + ';line-height:1">' + label + '</div><div class="' + (key === 'esc' && view.menos ? 'red' : 'gris') + ' nw" style="font-size:' + us(19) + ';line-height:1">' + hint + '</div></div><div class="chips">' + g.names.map((nm, i) => (key === 'esc' ? pick(g.esc[i] ? I[i] + '·' + g.esc[i] : I[i], g.esc[i] > 0, 'eesc', i, 'aria-label="Sumar una escoba a ' + esc(nm) + '"') : pick(I[i], g.picks[key] === i, 'epick', key + ':' + i, 'aria-label="' + label + ' para ' + esc(nm) + '"'))).join('') + '</div></div>';
   const total = sum(hand);
   const ctl = over ? fin(g, 'Partida para ' + y(g.names.filter((_, i) => totals[i] === best)), 'con ' + best + ' puntos') :
     '<div class="col" style="gap:' + u(4) + '"><div class="row between linea" style="align-items:baseline"><h2 class="nw" style="font-size:' + u(n > 4 ? 24 : 28) + '">¿Quién se lleva cada punto?</h2><div class="red b nw">' + total + (total === 1 ? ' punto' : ' puntos') + '</div></div>' +
     cat('esc', 'Escobas', (view.menos ? '−1 por toque · ' : '+1 por toque · ') + '<button class="deal" data-a="emenos">' + (view.menos ? 'listo' : 'restar') + '</button>') + cat('cartas', 'Cartas', 'el que juntó más') + cat('oros', 'Oros', 'el que juntó más') + cat('siete', 'Siete de oro', 'el siete velo') + cat('setenta', 'Setenta', 'los mejores sietes') + '</div>' +
     '<div class="spacer"></div><button class="caja fluo" data-a="eclose" style="height:' + u(60) + ';font-size:' + u(32) + '">cerrar la mano y sumar</button>' + foot(g);
-  return head('Escoba de 15', 'a ' + g.goal + ' puntos', over ? '¡terminó!' : 'mano ' + g.log[0].length, over ? '' : dealBtn(g)) +
+  return head('Escoba de 15', 'a ' + g.goal + ' puntos', over ? '¡terminó!' : 'mano ' + g.log[0].length, over ? '' : g) +
     '<div class="lay"><div class="board"><div class="cols" style="grid-template-columns:repeat(' + n + ',minmax(0,1fr))">' + cols + '</div></div><div class="ctl">' + ctl + '</div></div>';
 }
 
@@ -727,7 +748,7 @@ function vEstratega(g) {
     const pts = ePts;
   const wide = n <= 4;
   const cell = (b, w, hoy) => '<div class="' + (hoy ? 'hoy' : '') + '"' + (b === w ? '' : ' style="color:var(--red)"') + '>' + (wide ? '<small>' + b + '/' + w + '</small>' : '') + pts(b, w) + '</div>';
-  let t = '<div class="h k"><small>cartas</small></div>' + g.names.map((nm) => '<div class="h">' + esc(wide ? corto(nm) : corto(nm).replace('Jug. ', 'J').slice(0, 4)) + '</div>').join('');
+  let t = '<div class="h k"><small>cartas</small></div>' + g.names.map((nm, i) => '<div class="h">' + mazoSi(g, i) + esc(wide ? corto(nm) : corto(nm).replace('Jug. ', 'J').slice(0, 4)) + '</div>').join('');
   for (let r = 0; r < R; r++) {
     const hoy = r === round;
     t += '<div class="k' + (hoy ? ' hoy' : '') + '">' + (r + 1) + '</div>';
@@ -759,7 +780,7 @@ function vEstratega(g) {
       '<div class="row between"><button class="link" data-a="ephase" data-v="pide">← corregir lo pedido</button><div class="aviso' + (ok ? '' : ' red') + '" style="text-align:right">' + (ok ? '' : 'tienen que sumar ' + cards + manos) + '</div></div>' +
       '<div class="spacer"></div><button class="caja' + (ok ? ' fluo' : ' off') + '" data-a="rclose" aria-disabled="' + !ok + '" style="height:' + u(60) + ';font-size:' + u(30) + '">cerrar la ronda y sumar</button>' + foot(g);
   }
-  return head('Estratega', over ? 'cumplir: 10 + manos · errar: solo las manos' : '', over ? '¡terminó!' : 'ronda ' + (round + 1) + ' de ' + R, over ? '' : dealBtn(g)) +
+  return head('Estratega', over ? 'cumplir: 10 + manos · errar: solo las manos' : '', over ? '¡terminó!' : 'ronda ' + (round + 1) + ' de ' + R, over ? '' : g) +
     '<div class="lay"><div class="board"><div class="tabla" style="grid-template-columns:' + u(46) + ' repeat(' + n + ',minmax(0,1fr))">' + t + '</div>' + (over ? '' : '<div class="gris" style="font-size:' + us(19) + ';line-height:1">cumplir: 10 + manos · errar: solo las manos</div>') + '</div><div class="ctl">' + ctl + '</div></div>';
 }
 
@@ -767,12 +788,12 @@ function vChinchon(g) {
   const n = g.names.length, totals = g.log.map(last);
   const out = totals.map((t) => t >= g.goal);
   const alive = g.names.filter((_, i) => !out[i]);
-  const cols = g.names.map((nm, i) => '<div class="pcol"><div class="pname"' + (out[i] ? ' style="color:var(--red);text-decoration:line-through"' : '') + '>' + esc(n > 3 ? corto(nm) : nm) + '</div>' + g.log[i].slice(1, -1).slice(-3).map((v) => '<div class="old">' + v + '</div>').join('') + '<div class="tot"' + (out[i] ? ' style="color:var(--red)"' : '') + '>' + totals[i] + '</div><div class="red b" style="min-height:' + u(26) + '">' + (out[i] ? 'afuera' : '') + '</div></div>').join('');
+  const cols = g.names.map((nm, i) => '<div class="pcol"><div class="pname"' + (out[i] ? ' style="color:var(--red);text-decoration:line-through"' : '') + '>' + mazoSi(g, i) + esc(n > 3 ? corto(nm) : nm) + '</div>' + g.log[i].slice(1, -1).slice(-3).map((v) => '<div class="old">' + v + '</div>').join('') + '<div class="tot"' + (out[i] ? ' style="color:var(--red)"' : '') + '>' + totals[i] + '</div><div class="red b" style="min-height:' + u(26) + '">' + (out[i] ? 'afuera' : '') + '</div></div>').join('');
   const rows = g.names.map((nm, i) => (out[i] ? '' : '<div class="row between" style="gap:' + u(8) + '"><label for="pts' + i + '" class="b nw grow" style="font-size:' + u(27) + ';overflow:hidden;text-overflow:ellipsis">' + esc(nm) + '</label><button class="caja" data-a="cten" data-v="' + i + '" style="font-size:' + u(22) + ';min-height:' + u(46) + ';min-width:' + u(56) + '" aria-label="' + esc(nm) + ' cortó, menos diez">−10</button><input class="numin" id="pts' + i + '" data-f="entry" data-i="' + i + '" value="' + esc(g.entry[i]) + '" inputmode="numeric" enterkeyhint="' + (g.names.some((_, j) => j > i && !out[j]) ? 'next' : 'done') + '" placeholder="0" autocomplete="off" maxlength="4"></div>')).join('');
   const over = alive.length <= 1;
   const ctl = over ? fin(g, alive.length ? 'Partida para ' + alive[0] : 'Se fueron todos', alive.length ? 'quedó con ' + totals[g.names.indexOf(alive[0])] : '') :
     '<div class="linea"><h2 style="font-size:' + u(28) + '">¿Con cuánto quedó cada uno?</h2></div><div class="col" style="gap:' + u(6) + '">' + rows + '</div><div class="spacer"></div><button class="caja fluo" data-a="cclose" style="height:' + u(60) + ';font-size:' + u(32) + '">cerrar la mano y sumar</button>' + foot(g);
-  return head('Chinchón', 'afuera a ' + g.goal, over ? '¡terminó!' : 'mano ' + g.log[0].length, over ? '' : dealBtn(g)) +
+  return head('Chinchón', 'afuera a ' + g.goal, over ? '¡terminó!' : 'mano ' + g.log[0].length, over ? '' : g) +
     '<div class="lay"><div class="board"><div class="cols" style="grid-template-columns:repeat(' + n + ',minmax(0,1fr))">' + cols + '</div></div><div class="ctl">' + ctl + '</div></div>';
 }
 
@@ -780,11 +801,11 @@ function vChancho(g) {
   const L = WORD.length, over = isOver(g);
   const rows = g.names.map((nm, i) => {
     const k = g.letters[i], out = k >= L, left = L - k;
-    return '<div class="col" style="gap:' + u(2) + (out ? ';color:var(--red)' : '') + '"><div class="row between" style="align-items:baseline"><div class="b" style="font-size:' + u(30) + ';line-height:1' + (out ? ';text-decoration:line-through' : '') + '">' + esc(nm) + '</div><div class="b nw ' + (out || left === 1 ? 'red' : 'gris') + '" style="font-size:' + us(21) + '">' + (out ? '¡chancho!' : (k === 0 ? 'limpio' : (left === 1 ? 'le queda 1' : 'le quedan ' + left))) + '</div></div>' +
+    return '<div class="col" style="gap:' + u(2) + (out ? ';color:var(--red)' : '') + '"><div class="row between" style="align-items:baseline"><div class="b" style="font-size:' + u(30) + ';line-height:1' + (out ? ';text-decoration:line-through' : '') + '">' + mazoSi(g, i) + esc(nm) + '</div><div class="b nw ' + (out || left === 1 ? 'red' : 'gris') + '" style="font-size:' + us(21) + '">' + (out ? '¡chancho!' : (k === 0 ? 'limpio' : (left === 1 ? 'le queda 1' : 'le quedan ' + left))) + '</div></div>' +
       '<div class="row" style="align-items:flex-end;gap:' + u(5) + '">' + WORD.split('').map((ch, j) => '<div class="slot' + (j < k ? ' ok' : '') + '">' + (j < k ? ch : '') + '</div>').join('') + '<div class="grow"></div>' + (out || over ? '' : '<button class="caja fluo" data-a="chlose" data-v="' + i + '" style="font-size:' + u(25) + ';padding:0 ' + u(12) + '" aria-label="' + esc(nm) + ' perdió la mano">perdió</button>') + '</div></div>';
   }).join('');
   const alive = g.names.filter((_, i) => g.letters[i] < L);
-  return head('Chancho', over ? 'el que pierde la mano suma una letra' : '', over ? '¡terminó!' : 'mano ' + (sum(g.letters) + 1), over ? '' : dealBtn(g)) + '<div class="duo" style="gap:' + u(16) + ' ' + u(30) + '">' + rows + '</div>' +
+  return head('Chancho', over ? 'el que pierde la mano suma una letra' : '', over ? '¡terminó!' : 'mano ' + (sum(g.letters) + 1), over ? '' : g) + '<div class="duo" style="gap:' + u(16) + ' ' + u(30) + '">' + rows + '</div>' +
     (over ? fin(g, alive.length ? 'Partida para ' + alive[0] : 'Todos chanchos', 'el único que no fue chancho') : '<div class="spacer"></div>' + foot(g));
 }
 
