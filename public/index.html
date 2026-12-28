@@ -529,6 +529,15 @@ function vClubs() {
     '<div class="duo" style="gap:' + u(16) + ' ' + u(26) + ';margin-top:' + u(6) + '">' + mine.map((m, k) => clubCard(m.code, m.name, k)).join('') + clubCard('', 'Solo este teléfono', mine.length) + '</div>' +
     '<div class="spacer"></div><div class="clubbox">' + form + msg + '</div>';
 }
+// Unirse a un club no carga a nadie en la lista: no hay cuentas, así que la app no sabe quién sos.
+// Por eso, la primera vez que abrís un club te pregunta el nombre y te suma a sus jugadores.
+const myClub = () => (S.club ? (S.clubs || []).filter((c) => c.code === S.club.code)[0] : null);
+function whoCard() {
+  const m = myClub();
+  if (!m || m.me) return '';
+  return '<div class="clubbox"><div class="b" style="font-size:' + u(27) + ';line-height:1.1">¿Cómo te llamás?</div><div class="gris" style="font-size:' + us(20) + ';line-height:1.15">Así aparecés en la lista de jugadores de este club y los demás te pueden elegir al armar una partida.</div>' +
+    '<div class="row" style="gap:' + u(8) + ';align-items:flex-end"><label class="campo grow"><input id="miname" value="' + esc(S.me || '') + '" placeholder="tu nombre" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="14" aria-label="Tu nombre en el club"></label><button class="caja fluo" data-a="cme" style="font-size:' + u(25) + '">listo</button></div></div>';
+}
 // herramientas del club abierto: código, invitar, actualizar y salir
 function clubTools() {
   const c = S.club;
@@ -537,7 +546,7 @@ function clubTools() {
   return '<div class="ctools" style="background:' + clubColor(c.code) + '">' +
     '<div class="row between" style="gap:' + u(8) + ';align-items:center;flex-wrap:wrap"><div class="row" style="gap:' + u(10) + ';align-items:baseline"><span style="font-size:' + us(20) + '">código</span><b style="font-size:' + u(27) + ';letter-spacing:.08em">' + c.code.slice(0, 4) + ' ' + c.code.slice(4) + '</b></div><button class="caja chipn" data-a="ccopy">' + (copied === 'code' ? '¡copiado!' : 'copiar código') + '</button></div>' +
     '<div class="grid2"><button class="caja" data-a="cinvite" style="font-size:' + u(25) + '">' + (copied === 'link' ? '¡enlace copiado!' : 'invitar amigos') + '</button><button class="caja" data-a="csync" style="font-size:' + u(25) + '">actualizar</button></div>' +
-    '<div class="row between" style="gap:' + u(8) + ';align-items:baseline">' + (view.lv === c.code ? '<div class="row nw" style="gap:' + u(14) + '"><span class="b" style="font-size:' + us(20) + '">¿salir?</span><button class="deal b" data-a="cleave" data-v="' + c.code + '" style="color:#A3271F">sí, salir</button><button class="deal" data-a="clv" data-v="">no</button></div>' : '<button class="deal" data-a="clv" data-v="' + c.code + '" style="font-size:' + us(20) + '">salir de este club</button>') +
+    '<div class="row between" style="gap:' + u(8) + ';align-items:baseline">' + (view.lv === c.code ? '<div class="row nw" style="gap:' + u(14) + '"><span class="b" style="font-size:' + us(20) + '">¿salir?</span><button class="deal b" data-a="cleave" data-v="' + c.code + '" style="color:#A3271F">sí, salir</button><button class="deal" data-a="clv" data-v="">no</button></div>' : '<span class="row" style="gap:' + u(14) + ';flex-wrap:wrap"><button class="deal" data-a="clv" data-v="' + c.code + '" style="font-size:' + us(20) + '">salir de este club</button>' + (myClub() && myClub().me ? '<button class="deal" data-a="cmeedit" style="font-size:' + us(20) + '" aria-label="Cambiar mi nombre en el club">sos ' + esc(myClub().me) + '</button>' : '') + '</span>') +
     '<span class="nw" style="font-size:' + us(19) + (netErr ? ';color:#A3271F;font-weight:700' : '') + '">' + estado + '</span></div>' +
     (view.cmsg ? '<div style="font-size:' + us(20) + ';color:#A3271F;font-weight:700">' + esc(view.cmsg) + '</div>' : '') + '</div>';
 }
@@ -581,11 +590,11 @@ function vStats() {
       (view.del === r.id ? '<div class="row nw" style="gap:' + u(12) + '"><button class="deal red b" data-a="hdel" data-v="' + r.id + '">sí, borrar</button><button class="deal" data-a="hask" data-v="">no</button></div>' : '<button class="deal" data-a="hask" data-v="' + r.id + '" style="color:var(--gris)" aria-label="Borrar esta partida del historial">borrar</button>') + '</div></div>';
   };
   const rc = rachas(f);
-  return '<div class="row head" style="gap:' + u(12) + '"><button class="caja back" data-a="go" data-v="clubs" aria-label="Volver a los clubes">←</button>' + (S.club ? badge(S.club.name, clubColor(S.club.code), 46) : '') + '<div class="col grow" style="min-width:0"><h1 style="overflow:hidden;text-overflow:ellipsis">' + esc(S.club ? S.club.name : 'Solo este teléfono') + '</h1><div class="gris nw" style="font-size:' + us(19) + '">ranking · ' + (H.length === 1 ? '1 partida terminada' : H.length + ' partidas terminadas') + '</div></div></div>' + clubTools() +
+  return '<div class="row head" style="gap:' + u(12) + '"><button class="caja back" data-a="go" data-v="clubs" aria-label="Volver a los clubes">←</button>' + (S.club ? badge(S.club.name, clubColor(S.club.code), 46) : '') + '<div class="col grow" style="min-width:0"><h1 style="overflow:hidden;text-overflow:ellipsis">' + esc(S.club ? S.club.name : 'Solo este teléfono') + '</h1><div class="gris nw" style="font-size:' + us(19) + '">ranking · ' + (H.length === 1 ? '1 partida terminada' : H.length + ' partidas terminadas') + '</div></div></div>' + clubTools() + whoCard() +
     (tipos.length > 1 ? '<div class="row" style="flex-wrap:wrap;gap:' + u(2) + ' ' + u(10) + '">' + pick('todos', !f, 'sfil', '', 'style="font-size:' + u(24) + '"') + tipos.map((k) => pick(TYPES[k].name.split(' ')[0].toLowerCase(), f === k, 'sfil', k, 'style="font-size:' + u(24) + '"')).join('') + '</div>' : '') +
     '<div class="lay"><div class="board">' +
-    (tabla.length ? podio(tabla) + '<div class="st"><div class="gris c1">jugador</div><div class="gris c2">jugó</div><div class="gris c3">ganó</div><div class="gris c4">%</div>' + tabla.map((o, k) => { const r = rc[o.name.toLowerCase()] || 0; let pal = ''; if (o.g > 0 && o.g <= 25) { for (let q = 0; q < Math.ceil(o.g / 5); q++) pal += sq(o.g - q * 5); } return '<div class="b nw c1" style="overflow:hidden;text-overflow:ellipsis"><span class="gris" style="font-weight:400">' + (k + 1) + '.</span> ' + esc(o.name) + (r >= 2 ? ' <span class="red" style="font-size:' + us(19) + '">racha de ' + r + '</span>' : '') + '</div><div class="c2">' + o.j + '</div><div class="b c3">' + o.g + '</div><div class="b c4">' + Math.round(100 * o.g / o.j) + '</div>' + (pal ? '<div class="pal">' + pal + '</div>' : ''); }).join('') + '</div>' :
-      '<div class="aviso" style="text-align:left">' + (H.length ? 'Estas partidas no tienen jugadores con nombre. En el truco, elegí quiénes juegan de cada lado al armar la partida.' : 'Todavía no hay partidas terminadas. Cuando una llegue al final, se guarda sola acá.') + '</div>') +
+    (tabla.length ? podio(tabla) + '<div class="st"><div class="gris c1">jugador</div><div class="gris c2">jugó</div><div class="gris c3">ganó</div><div class="gris c4">%</div>' + tabla.map((o, k) => { const r = rc[o.name.toLowerCase()] || 0; let pal = ''; if (o.g > 0 && o.g <= 25) { for (let q = 0; q < Math.ceil(o.g / 5); q++) pal += sq(o.g - q * 5); } return '<div class="b nw c1" style="overflow:hidden;text-overflow:ellipsis"><span class="gris" style="font-weight:400">' + (k + 1) + '.</span> ' + esc(o.name) + (myClub() && myClub().me && myClub().me.toLowerCase() === o.name.toLowerCase() ? ' <span class="gris" style="font-weight:400;font-size:' + us(19) + '">(vos)</span>' : '') + (r >= 2 ? ' <span class="red" style="font-size:' + us(19) + '">racha de ' + r + '</span>' : '') + '</div><div class="c2">' + o.j + '</div><div class="b c3">' + o.g + '</div><div class="b c4">' + Math.round(100 * o.g / o.j) + '</div>' + (pal ? '<div class="pal">' + pal + '</div>' : ''); }).join('') + '</div>' :
+      '<div class="aviso" style="text-align:left">' + (H.length ? 'Estas partidas no tienen jugadores con nombre. En el truco, elegí quiénes juegan de cada lado al armar la partida.' : 'Todavía no hay partidas terminadas. Cuando una llegue al final, se guarda sola acá.' + ((S.players || []).length ? ' En la lista: ' + y(S.players) + '.' : '')) + '</div>') +
     '</div><div class="ctl">' +
     (lista.length ? '<div class="linea"><h2 style="font-size:' + u(27) + '">Historial</h2></div><div class="col">' + lista.slice(0, 40).map(linea).join('') + '</div>' + (lista.length > 40 ? '<div class="aviso">se muestran las últimas 40</div>' : '') : '') +
     '<div class="spacer"></div><div class="grid2" style="margin-top:' + u(8) + '"><button class="caja" data-a="bexport" style="font-size:' + u(23) + '">guardar copia</button><button class="caja" data-a="bimport" style="font-size:' + u(23) + '">cargar copia</button></div>' +
@@ -879,6 +888,15 @@ const ACT = {
     view = { screen: 'clubs', type: null, cmsg: 'Saliste de «' + m.name + '». Sigue guardado en internet: podés volver con el código.' }; save(); render(); window.scrollTo(0, 0);
   },
   ccopy() { if (S.club) copyText(S.club.code, 'code'); },
+  cme() {
+    const el = document.getElementById('miname'), m = myClub(), nm = el ? el.value.trim().slice(0, 14) : '';
+    if (!m) return;
+    if (!nm || esDefault(nm)) { if (el) el.focus(); return; }
+    addPlayer(nm);
+    const real = (S.players || []).filter((p) => p.toLowerCase() === nm.toLowerCase())[0] || nm;
+    S.me = real; m.me = real; save(); render(); sync();
+  },
+  cmeedit() { const m = myClub(); if (m) { delete m.me; save(); render(); const el = document.getElementById('miname'); if (el) { el.focus(); el.select(); } } },
   cinvite() {
     if (!S.club) return;
     const url = location.origin + location.pathname + '?club=' + S.club.code;
@@ -1060,6 +1078,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'nuevoj') { e.preventDefault(); ACT.pnew(); return; }
   if (e.key === 'Enter' && e.target.id === 'clubname') { e.preventDefault(); ACT.cnew(); return; }
+  if (e.key === 'Enter' && e.target.id === 'miname') { e.preventDefault(); ACT.cme(); return; }
   if (e.key === 'Enter' && e.target.id === 'clubcode') { e.preventDefault(); ACT.cfind(); return; }
   if (e.key !== 'Enter' || !e.target.classList || !e.target.classList.contains('numin')) return;
   e.preventDefault();
