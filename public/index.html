@@ -296,6 +296,7 @@ function applyTema() {
 
 // ---------- instalación ----------
 let installEvt = null;
+let copied = false;
 const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; if (view.screen === 'home') render(); });
@@ -337,7 +338,8 @@ function vHome() {
     }).join('') + '</div>' +
     '<div class="spacer"></div>' +
     '<div class="row between" style="gap:' + u(10) + ';flex-wrap:wrap"><div class="row" style="gap:' + u(10) + '"><span class="gris" style="font-size:' + us(21) + '">escribir en</span>' + pick('hoja', tema() === 'hoja', 'tema', 'hoja', 'style="font-size:' + u(24) + '"') + pick('pizarrón', tema() === 'pizarron', 'tema', 'pizarron', 'style="font-size:' + u(24) + '"') + '</div>' +
-    (installEvt && !standalone() ? '<button class="caja" data-a="install" style="font-size:' + u(23) + ';min-height:' + u(44) + '">instalar la app</button>' : '') + '</div>' +
+    '<div class="row" style="gap:' + u(8) + '">' + (installEvt && !standalone() ? '<button class="caja" data-a="install" style="font-size:' + u(23) + ';min-height:' + u(44) + '">instalar</button>' : '') +
+    '<button class="caja" data-a="share" style="font-size:' + u(23) + ';min-height:' + u(44) + '">' + (copied ? '¡enlace copiado!' : 'compartir') + '</button></div></div>' +
     (hint ? '<div class="aviso">' + hint + '</div>' : '');
 }
 function vSetup() {
@@ -571,6 +573,17 @@ const ACT = {
     prev.hist = h; S.games[view.type] = prev; view.ask = false; save(); render();
   },
   tema(v) { S.tema = v; save(); applyTema(); render(); },
+  // comparte el enlace de la app: abre el menú de compartir del teléfono o, si no hay, copia el enlace
+  share() {
+    const url = location.origin + location.pathname;
+    const data = { title: 'Anotador de cartas', text: 'Para anotar el truco, la escoba, el estratega, el chinchón y el chancho:', url: url };
+    const copy = () => {
+      const done = () => { copied = true; render(); setTimeout(() => { copied = false; if (view.screen === 'home') render(); }, 2500); };
+      try { navigator.clipboard.writeText(url).then(done).catch(() => { window.prompt('Copiá el enlace:', url); }); } catch (e) { window.prompt('Copiá el enlace:', url); }
+    };
+    if (navigator.share) navigator.share(data).catch((e) => { if (!e || e.name !== 'AbortError') copy(); });
+    else copy();
+  },
   install() { if (!installEvt) return; const e = installEvt; installEvt = null; try { e.prompt(); } catch (err) {} render(); },
   deal() { tweak((g) => { passDeal(g); }); },
   // truco
