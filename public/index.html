@@ -136,8 +136,22 @@ html[data-tema="pizarron"] #app{background-image:none}
 .compacto .game{min-height:calc(50*var(--u))}
 .compacto .postit{padding:calc(8*var(--u)) calc(14*var(--u)) calc(10*var(--u))}
 .st{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;column-gap:calc(20*var(--u));row-gap:calc(4*var(--u));align-items:baseline;font-size:calc(28*var(--u))}
-.st>div:not(:nth-child(4n+1)){text-align:right}
+.st>.c1{grid-column:1}.st>.c2{grid-column:2;text-align:right}.st>.c3{grid-column:3;text-align:right}.st>.c4{grid-column:4;text-align:right}
 .st>.gris{font-size:max(calc(19*var(--u)),14.5px)}
+.clubbox{display:flex;flex-direction:column;gap:calc(8*var(--u));border:calc(2*var(--u)) dashed var(--ink);border-radius:calc(10*var(--u));padding:calc(10*var(--u)) calc(12*var(--u)) calc(12*var(--u))}
+.podio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:calc(8*var(--u));margin:calc(10*var(--u)) calc(4*var(--u)) calc(8*var(--u))}
+.pod{display:flex;flex-direction:column;align-items:center;min-width:0}
+.pn{font-size:calc(26*var(--u));max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.15}
+.pb{position:relative;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;border:calc(2.5*var(--u)) solid var(--ink);border-radius:255px 14px 225px 14px/14px 225px 14px 255px;border-bottom-width:calc(4*var(--u))}
+.p1 .pb{background:var(--fluo);color:var(--sobre);border-color:var(--ink);transform:rotate(-1.2deg)}
+.p3 .pb{transform:rotate(1deg)}
+.pp{position:absolute;top:calc(4*var(--u));left:calc(8*var(--u));font-weight:700;font-size:calc(22*var(--u));color:var(--red)}
+html[data-tema="pizarron"] .p1 .pp{color:#8A1F17}
+.pg{font-weight:700;font-size:calc(44*var(--u));line-height:1}
+.pl{font-size:max(calc(18*var(--u)),14.5px);line-height:1}
+.corona{width:calc(44*var(--u));height:calc(25*var(--u));fill:var(--fluo);stroke:var(--red);stroke-width:3;stroke-linejoin:round;filter:url(#tinta);transform:rotate(-6deg)}
+.st>.pal{grid-column:1/-1;text-align:left!important;display:flex;flex-wrap:wrap;gap:calc(4*var(--u));margin:calc(-4*var(--u)) 0 calc(4*var(--u)) calc(12*var(--u))}
+.st>.pal .sq{width:calc(22*var(--u));height:calc(22*var(--u))}
 /* tablero y controles: uno debajo del otro en teléfonos, lado a lado en pantallas anchas */
 .lay,.solo{flex:1;display:flex;flex-direction:column;gap:calc(12*var(--u));min-width:0}
 .board,.ctl{display:flex;flex-direction:column;gap:calc(12*var(--u));min-width:0}
@@ -285,9 +299,11 @@ function mut(fn) {
   const snap = JSON.stringify(Object.assign({}, g, { hist: undefined }));
   if (fn(g) === false) { fresh = null; return; }
   g.hist = h.concat([snap]).slice(-80);
-  if (isOver(g) && !g.recId) record(g); // la partida terminada entra sola al historial
+  let nueva = false;
+  if (isOver(g) && !g.recId) { record(g); nueva = true; } // la partida terminada entra sola al historial
   view.ask = false;
   save(); render();
+  if (nueva) sync();
 }
 function tweak(fn) { fn(cur()); view.ask = false; save(); render(); }
 function buzz() { try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {} }
@@ -364,6 +380,116 @@ function stats(type) {
   return Object.keys(m).map((k) => m[k]).sort((a, b) => b.g - a.g || b.g / b.j - a.g / a.j || a.name.localeCompare(b.name));
 }
 const fecha = (t) => { try { return new Date(t).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }); } catch (e) { return ''; } };
+// ---------- club de amigos: jugadores e historial compartidos por internet ----------
+// Sin club, todo queda en este teléfono. Con club, el servidor guarda la lista y el historial,
+// y cada teléfono sube lo suyo y baja lo de los demás. Sin conexión se sigue anotando y sube después.
+let syncing = false, syncAgain = false, netErr = false;
+const post = (path, body) => fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+const bare = (r) => ({ id: r.id, t: r.t, type: r.type, sides: r.sides, scores: r.scores, win: r.win, people: r.people });
+function softRender() {
+  const a = document.activeElement;
+  if (a && a.tagName === 'INPUT') return;
+  if (view.screen === 'home' || view.screen === 'stats' || view.screen === 'players') render();
+}
+// saca una partida del historial; si ya estaba en el club, avisa al servidor en la próxima subida
+function dropRec(id) {
+  const r = (S.hist || []).filter((x) => x.id === id)[0];
+  S.hist = (S.hist || []).filter((x) => x.id !== id);
+  if (S.club && r && r.s) { S.club.del = (S.club.del || []).concat([id]); }
+}
+async function sync() {
+  if (!S.club) return;
+  if (syncing) { syncAgain = true; return; }
+  syncing = true;
+  const code = S.club.code, sent = {}, sentP = {};
+  const pend = (S.hist || []).filter((r) => !r.s).slice(0, 250), players = (S.players || []).slice();
+  const rm = (S.club.rm || []).slice(), del = (S.club.del || []).slice();
+  pend.forEach((r) => { sent[r.id] = 1; }); players.forEach((p) => { sentP[p.toLowerCase()] = 1; });
+  try {
+    const res = await post('/api/clubs/' + code + '/sync', { players: players, removed: rm, matches: pend.map(bare), deleted: del });
+    if (!S.club || S.club.code !== code) return;
+    if (res.status === 404) { leaveClub(); view.cmsg = 'Ese club ya no existe. Tus datos quedaron en este teléfono.'; save(); return; }
+    if (!res.ok) throw new Error('http ' + res.status);
+    const d = await res.json();
+    // el servidor manda; se conserva lo que se anotó o se borró mientras viajaba el pedido
+    const extra = (S.hist || []).filter((r) => !r.s && !sent[r.id]);
+    const delNow = (S.club.del || []).filter((id) => del.indexOf(id) < 0), rmNow = (S.club.rm || []).filter((p) => rm.indexOf(p) < 0);
+    S.hist = extra.concat(d.matches.filter((r) => delNow.indexOf(r.id) < 0).map((r) => Object.assign(r, { s: 1 }))).sort((a, b) => b.t - a.t).slice(0, 500);
+    const mine = (S.players || []).filter((p) => !sentP[p.toLowerCase()]);
+    S.players = d.players.filter((p) => rmNow.indexOf(p) < 0);
+    mine.forEach(addPlayer);
+    S.club.name = d.name; S.club.rm = rmNow; S.club.del = delNow; S.club.at = Date.now(); netErr = false;
+    if (extra.length || delNow.length || rmNow.length || mine.length) syncAgain = true;
+    save();
+  } catch (e) { netErr = true; }
+  finally { syncing = false; softRender(); if (syncAgain) { syncAgain = false; setTimeout(sync, 50); } }
+}
+function enterClub(code, name) {
+  // se guarda aparte lo que había en el teléfono, para devolverlo al salir
+  S.own = { players: (S.players || []).slice(), hist: (S.hist || []).map(bare) };
+  S.club = { code: code, name: name, rm: [], del: [], at: 0 };
+}
+function leaveClub() {
+  const own = S.own || { players: [], hist: [] }, ids = {};
+  (S.hist || []).forEach((r) => { ids[r.id] = 1; delete r.s; });
+  S.hist = (S.hist || []).concat(own.hist.filter((r) => !ids[r.id])).sort((a, b) => b.t - a.t).slice(0, 500);
+  own.players.forEach(addPlayer);
+  delete S.club; delete S.own; netErr = false;
+}
+async function peekClub(code) {
+  view.cmsg = 'Buscando el club…'; render();
+  try {
+    const res = await post('/api/clubs/' + code + '/sync', {});
+    if (res.status === 404) { view.cmsg = 'No encontré ningún club con ese código.'; view.inv = null; }
+    else if (!res.ok) throw new Error('http');
+    else { const d = await res.json(); view.inv = { code: d.code, name: d.name, np: d.players.length, nm: d.matches.length }; view.cmsg = ''; }
+  } catch (e) { view.cmsg = 'No hay conexión. Probá de nuevo en un rato.'; }
+  if (view.screen === 'stats') render();
+}
+function clubPanel() {
+  const msg = view.cmsg ? '<div class="aviso red" style="text-align:left">' + esc(view.cmsg) + '</div>' : '';
+  const c = S.club;
+  if (c) {
+    const estado = syncing ? 'sincronizando…' : (netErr ? 'sin conexión: sube cuando vuelva' : ((S.hist || []).some((r) => !r.s) ? 'falta subir' : 'al día'));
+    return '<div class="clubbox"><div class="row between" style="gap:' + u(8) + ';align-items:baseline"><div class="gris" style="font-size:' + us(20) + '">código <b style="letter-spacing:.08em;color:var(--ink)">' + c.code.slice(0, 4) + ' ' + c.code.slice(4) + '</b></div><div class="' + (netErr ? 'red' : 'gris') + ' nw" style="font-size:' + us(19) + '">' + estado + '</div></div>' +
+      '<div class="grid2"><button class="caja fluo" data-a="cinvite" style="font-size:' + u(25) + '">' + (copied ? '¡enlace copiado!' : 'invitar amigos') + '</button><button class="caja" data-a="csync" style="font-size:' + u(25) + '">actualizar</button></div>' +
+      (view.lv ? '<div class="row between" style="gap:' + u(8) + '"><div class="red b" style="font-size:' + us(21) + '">¿Salir del club en este teléfono?</div><div class="row nw" style="gap:' + u(14) + '"><button class="deal red b" data-a="cleave">sí, salir</button><button class="deal" data-a="clv" data-v="">no</button></div></div>' : '<div class="row" style="justify-content:flex-end"><button class="deal" data-a="clv" data-v="1" style="color:var(--gris);font-size:' + us(20) + '">salir del club</button></div>') + msg + '</div>';
+  }
+  if (view.inv) {
+    return '<div class="clubbox"><div class="b" style="font-size:' + u(28) + ';line-height:1.1">Club «' + esc(view.inv.name) + '»</div><div class="gris" style="font-size:' + us(20) + '">' + view.inv.np + (view.inv.np === 1 ? ' jugador' : ' jugadores') + ' · ' + view.inv.nm + (view.inv.nm === 1 ? ' partida' : ' partidas') + '. Lo que ya tenés en este teléfono no se sube.</div>' +
+      '<div class="grid2"><button class="caja fluo" data-a="cjoin" style="font-size:' + u(25) + '">unirme</button><button class="caja" data-a="cform" data-v="" style="font-size:' + u(25) + '">ahora no</button></div>' + msg + '</div>';
+  }
+  if (view.cform === 'new') {
+    return '<div class="clubbox"><label class="campo"><input id="clubname" placeholder="nombre del club" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" maxlength="30" aria-label="Nombre del club"></label>' +
+      '<div class="gris" style="font-size:' + us(19) + '">Se suben los jugadores y las partidas que ya tenés en este teléfono.</div>' +
+      '<div class="grid2"><button class="caja fluo" data-a="cnew" style="font-size:' + u(25) + '">crear club</button><button class="caja" data-a="cform" data-v="" style="font-size:' + u(25) + '">cancelar</button></div>' + msg + '</div>';
+  }
+  if (view.cform === 'join') {
+    return '<div class="clubbox"><label class="campo"><input id="clubcode" placeholder="código de 8 letras" autocomplete="off" autocapitalize="characters" enterkeyhint="search" maxlength="9" aria-label="Código del club" style="letter-spacing:.08em"></label>' +
+      '<div class="grid2"><button class="caja fluo" data-a="cfind" style="font-size:' + u(25) + '">buscar</button><button class="caja" data-a="cform" data-v="" style="font-size:' + u(25) + '">cancelar</button></div>' + msg + '</div>';
+  }
+  return '<div class="clubbox"><div class="b" style="font-size:' + u(27) + ';line-height:1.1">Club de amigos</div><div class="gris" style="font-size:' + us(20) + ';line-height:1.15">Un ranking compartido: todos anotan y ven lo mismo desde su teléfono.</div>' +
+    '<div class="grid2"><button class="caja fluo" data-a="cform" data-v="new" style="font-size:' + u(25) + '">crear un club</button><button class="caja" data-a="cform" data-v="join" style="font-size:' + u(25) + '">tengo un código</button></div>' + msg + '</div>';
+}
+// racha actual de victorias de cada jugador (partidas seguidas ganadas, de la última hacia atrás)
+function rachas(type) {
+  const out = {}, cerrada = {};
+  (S.hist || []).slice().sort((a, b) => b.t - a.t).forEach((r) => {
+    if (type && r.type !== type) return;
+    (r.people || []).forEach((l, i) => l.forEach((n) => {
+      const k = n.toLowerCase();
+      if (cerrada[k]) return;
+      if (r.win.indexOf(i) >= 0) out[k] = (out[k] || 0) + 1; else cerrada[k] = 1;
+    }));
+  });
+  return out;
+}
+function podio(t) {
+  if (t.length < 2 || !t[0].g) return '';
+  const col = (o, pos, h) => (o ? '<div class="pod p' + pos + '">' + (pos === 1 ? '<svg class="corona" viewBox="0 0 60 34" aria-hidden="true"><path d="M7 30L4 9l14 11L30 3l12 17L56 9l-3 21Z"/></svg>' : '') + '<div class="b nw pn">' + esc(o.name) + '</div><div class="pb" style="height:' + u(h) + '"><div class="pp">' + pos + '°</div><div class="pg">' + o.g + '</div><div class="pl">' + (o.g === 1 ? 'ganada' : 'ganadas') + '</div></div></div>' : '<div class="pod"></div>');
+  return '<div class="podio" role="img" aria-label="Podio: primero ' + esc(t[0].name) + ', segundo ' + esc(t[1].name) + (t[2] ? ', tercero ' + esc(t[2].name) : '') + '">' + col(t[1], 2, 88) + col(t[0], 1, 122) + col(t[2], 3, 66) + '</div>';
+}
+
 function vPlayers() {
   const list = S.players || [], st = {};
   stats().forEach((o) => { st[o.name.toLowerCase()] = o; });
@@ -384,15 +510,16 @@ function vStats() {
       '<div class="row between" style="gap:' + u(8) + ';align-items:baseline"><div class="gris" style="font-size:' + us(19) + ';line-height:1.15">' + esc(pts) + '</div>' +
       (view.del === r.id ? '<div class="row nw" style="gap:' + u(12) + '"><button class="deal red b" data-a="hdel" data-v="' + r.id + '">sí, borrar</button><button class="deal" data-a="hask" data-v="">no</button></div>' : '<button class="deal" data-a="hask" data-v="' + r.id + '" style="color:var(--gris)" aria-label="Borrar esta partida del historial">borrar</button>') + '</div></div>';
   };
-  return head('Estadísticas', H.length === 1 ? '1 partida terminada' : H.length + ' partidas terminadas', '') +
+  const rc = rachas(f);
+  return head(S.club ? S.club.name : 'Ranking', H.length === 1 ? '1 partida terminada' : H.length + ' partidas terminadas', S.club ? 'club' : '') + clubPanel() +
     (tipos.length > 1 ? '<div class="row" style="flex-wrap:wrap;gap:' + u(2) + ' ' + u(10) + '">' + pick('todos', !f, 'sfil', '', 'style="font-size:' + u(24) + '"') + tipos.map((k) => pick(TYPES[k].name.split(' ')[0].toLowerCase(), f === k, 'sfil', k, 'style="font-size:' + u(24) + '"')).join('') + '</div>' : '') +
     '<div class="lay"><div class="board">' +
-    (tabla.length ? '<div class="st"><div class="gris">jugador</div><div class="gris">jugó</div><div class="gris">ganó</div><div class="gris">%</div>' + tabla.map((o, k) => '<div class="b nw" style="overflow:hidden;text-overflow:ellipsis">' + (k === 0 && o.g > 0 ? '<span class="red">★</span> ' : '') + esc(o.name) + '</div><div>' + o.j + '</div><div class="b">' + o.g + '</div><div class="b">' + Math.round(100 * o.g / o.j) + '</div>').join('') + '</div>' :
+    (tabla.length ? podio(tabla) + '<div class="st"><div class="gris c1">jugador</div><div class="gris c2">jugó</div><div class="gris c3">ganó</div><div class="gris c4">%</div>' + tabla.map((o, k) => { const r = rc[o.name.toLowerCase()] || 0; let pal = ''; if (o.g > 0 && o.g <= 25) { for (let q = 0; q < Math.ceil(o.g / 5); q++) pal += sq(o.g - q * 5); } return '<div class="b nw c1" style="overflow:hidden;text-overflow:ellipsis"><span class="gris" style="font-weight:400">' + (k + 1) + '.</span> ' + esc(o.name) + (r >= 2 ? ' <span class="red" style="font-size:' + us(19) + '">racha de ' + r + '</span>' : '') + '</div><div class="c2">' + o.j + '</div><div class="b c3">' + o.g + '</div><div class="b c4">' + Math.round(100 * o.g / o.j) + '</div>' + (pal ? '<div class="pal">' + pal + '</div>' : ''); }).join('') + '</div>' :
       '<div class="aviso" style="text-align:left">' + (H.length ? 'Estas partidas no tienen jugadores con nombre. En el truco, elegí quiénes juegan de cada lado al armar la partida.' : 'Todavía no hay partidas terminadas. Cuando una llegue al final, se guarda sola acá.') + '</div>') +
     '</div><div class="ctl">' +
     (lista.length ? '<div class="linea"><h2 style="font-size:' + u(27) + '">Historial</h2></div><div class="col">' + lista.slice(0, 40).map(linea).join('') + '</div>' + (lista.length > 40 ? '<div class="aviso">se muestran las últimas 40</div>' : '') : '') +
     '<div class="spacer"></div><div class="grid2" style="margin-top:' + u(8) + '"><button class="caja" data-a="bexport" style="font-size:' + u(23) + '">guardar copia</button><button class="caja" data-a="bimport" style="font-size:' + u(23) + '">cargar copia</button></div>' +
-    '<div class="aviso">' + (view.msg ? esc(view.msg) : 'Todo se guarda en este teléfono. La copia sirve para pasarlo a otro o no perderlo.') + '</div></div></div>';
+    '<div class="aviso">' + (view.msg ? esc(view.msg) : (S.club ? 'El club se guarda en internet y en cada teléfono. La copia es un respaldo aparte.' : 'Todo se guarda en este teléfono. La copia sirve para pasarlo a otro o no perderlo.')) + '</div></div></div>';
 }
 
 // ---------- pantallas ----------
@@ -408,7 +535,7 @@ function vHome() {
     if (isIOS) hint = 'Para instalarla en el iPhone: tocá Compartir y elegí «Agregar a inicio».';
     else if (!installEvt && swOk) hint = 'Funciona sin conexión y se actualiza sola. Para instalarla, abrí el menú del navegador y elegí «Agregar a inicio».';
   }
-  return '<div class="gris b">Anotador de cartas</div>' +
+  return '<div class="row between" style="align-items:baseline"><div class="gris b">Anotador de cartas</div>' + (S.club ? '<div class="red b nw" style="font-size:' + u(22) + ';transform:rotate(-2deg);max-width:60%;overflow:hidden;text-overflow:ellipsis">club ' + esc(S.club.name) + '</div>' : '') + '</div>' +
     '<div class="col"><h1 class="big">¿A qué jugamos?</h1>' + UNDER + '</div>' +
     (live(lastG) ? '<button class="postit" data-a="resume" data-v="' + S.last + '"><span class="red b" style="font-size:' + u(20) + '">seguir la partida →</span><span class="b clamp2" style="font-size:' + u(30) + ';line-height:1.05">' + esc(summary(lastG)) + '</span></button>' : '') +
     '<div class="duo" style="row-gap:' + u(4) + ';margin-top:' + u(4) + '">' + Object.keys(TYPES).map((k) => {
@@ -416,7 +543,7 @@ function vHome() {
       return '<button class="game" data-a="' + (on ? 'resume' : 'setup') + '" data-v="' + k + '"><span class="ico">' + ICONS[k] + '</span><span class="col grow"><span class="b" style="font-size:' + u(30) + ';line-height:1">' + T.name + '</span><span class="gris" style="font-size:' + us(19) + '">' + T.desc + '</span></span><span class="tag' + (on ? ' on' : '') + '">' + (on ? 'en curso' : T.tag) + '</span></button>';
     }).join('') + '</div>' +
     '<div class="spacer"></div>' +
-    '<div class="grid2"><button class="caja" data-a="go" data-v="players" style="font-size:' + u(25) + '">jugadores</button><button class="caja" data-a="go" data-v="stats" style="font-size:' + u(25) + '">estadísticas</button></div>' +
+    '<div class="grid2"><button class="caja" data-a="go" data-v="players" style="font-size:' + u(25) + '">jugadores</button><button class="caja" data-a="go" data-v="stats" style="font-size:' + u(25) + '">ranking</button></div>' +
     '<div class="row between" style="gap:' + u(10) + ';flex-wrap:wrap"><div class="row" style="gap:' + u(10) + '"><span class="gris" style="font-size:' + us(21) + '">escribir en</span>' + pick('hoja', tema() === 'hoja', 'tema', 'hoja', 'style="font-size:' + u(24) + '"') + pick('pizarrón', tema() === 'pizarron', 'tema', 'pizarron', 'style="font-size:' + u(24) + '"') + '</div>' +
     '<div class="row" style="gap:' + u(8) + '">' + (installEvt && !standalone() ? '<button class="caja" data-a="install" style="font-size:' + u(23) + ';min-height:' + u(44) + '">instalar</button>' : '') +
     '<button class="caja" data-a="share" style="font-size:' + u(23) + ';min-height:' + u(44) + '">' + (copied ? '¡enlace copiado!' : 'compartir') + '</button></div></div>' +
@@ -627,19 +754,60 @@ const ACT = {
     S.games[g.type] = ng; S.last = g.type;
     save(); render(); window.scrollTo(0, 0);
   },
-  go(v) { view = { screen: v, type: null }; render(); window.scrollTo(0, 0); },
+  go(v) { view = { screen: v, type: null }; render(); window.scrollTo(0, 0); sync(); },
+  // club de amigos
+  cform(v) { view.cform = v || null; view.inv = null; view.cmsg = ''; render(); const el = document.getElementById(v === 'new' ? 'clubname' : 'clubcode'); if (el) el.focus(); },
+  async cnew() {
+    const el = document.getElementById('clubname'), name = el ? el.value.trim() : '';
+    if (!name) { if (el) el.focus(); return; }
+    view.cmsg = 'Creando el club…'; render();
+    try {
+      const res = await post('/api/clubs', { name: name });
+      if (res.status === 429) { view.cmsg = 'Hoy ya se crearon muchos clubes desde esta conexión. Probá mañana.'; render(); return; }
+      if (!res.ok) throw new Error('http');
+      const d = await res.json();
+      enterClub(d.code, d.name);
+      (S.hist || []).forEach((r) => { delete r.s; });
+      view.cform = null; view.cmsg = ''; save(); render(); sync();
+    } catch (e) { view.cmsg = 'No hay conexión. Probá de nuevo en un rato.'; render(); }
+  },
+  cfind() {
+    const el = document.getElementById('clubcode'), code = el ? el.value.toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
+    if (code.length !== 8) { view.cmsg = 'El código tiene 8 letras y números.'; render(); return; }
+    peekClub(code);
+  },
+  cjoin() {
+    if (!view.inv) return;
+    enterClub(view.inv.code, view.inv.name);
+    S.players = []; S.hist = [];
+    view.inv = null; view.cform = null; view.cmsg = ''; save(); render(); sync();
+  },
+  csync() { view.cmsg = ''; sync(); render(); },
+  clv(v) { view.lv = !!v; render(); },
+  cleave() { leaveClub(); view.lv = false; view.cmsg = 'Saliste del club. Lo que estaba anotado quedó en este teléfono.'; save(); render(); },
+  cinvite() {
+    if (!S.club) return;
+    const url = location.origin + location.pathname + '?club=' + S.club.code;
+    const data = { title: 'Anotador de cartas', text: 'Sumate al club «' + S.club.name + '» en el anotador de cartas:', url: url };
+    const copy = () => {
+      const done = () => { copied = true; render(); setTimeout(() => { copied = false; softRender(); }, 2500); };
+      try { navigator.clipboard.writeText(url).then(done).catch(() => { window.prompt('Copiá el enlace:', url); }); } catch (e) { window.prompt('Copiá el enlace:', url); }
+    };
+    if (navigator.share) navigator.share(data).catch((e) => { if (!e || e.name !== 'AbortError') copy(); });
+    else copy();
+  },
   pnew() {
     const el = document.getElementById('nuevoj');
-    if (el && addPlayer(el.value)) { save(); render(); const n = document.getElementById('nuevoj'); if (n) n.focus(); }
+    if (el && addPlayer(el.value)) { save(); render(); const n = document.getElementById('nuevoj'); if (n) n.focus(); sync(); }
     else if (el) { el.value = ''; el.focus(); }
   },
-  pdel(v) { S.players = (S.players || []).filter((p) => p !== v); save(); render(); },
+  pdel(v) { S.players = (S.players || []).filter((p) => p !== v); if (S.club) S.club.rm = (S.club.rm || []).concat([v]); save(); render(); sync(); },
   sfil(v) { view.f = v; view.del = null; render(); },
   hask(v) { view.del = v || null; render(); },
   hdel(v) {
-    S.hist = (S.hist || []).filter((r) => r.id !== v);
+    dropRec(v);
     Object.keys(S.games).forEach((k) => { if (S.games[k].recId === v) delete S.games[k].recId; });
-    view.del = null; save(); render();
+    view.del = null; save(); render(); sync();
   },
   tteam(v) {
     const k = v.indexOf(':'), i = +v.slice(0, k), nm = v.slice(k + 1), t = setup.teams;
@@ -675,7 +843,7 @@ const ACT = {
           const nuevos = d.hist.filter((r) => r && typeof r.id === 'string' && !ids[r.id] && TYPES[r.type] && Array.isArray(r.sides) && Array.isArray(r.scores) && Array.isArray(r.win) && Array.isArray(r.people))
             .map((r) => ({ id: r.id, t: +r.t || 0, type: r.type, sides: r.sides.map(String), scores: r.scores.map((x) => (typeof x === 'number' ? x : String(x))), win: r.win.map(Number), people: r.people.map((l) => (Array.isArray(l) ? l.map(String) : [])) }));
           S.hist = (S.hist || []).concat(nuevos).sort((a, b) => b.t - a.t).slice(0, 500);
-          save(); view.msg = nuevos.length === 1 ? 'Se sumó 1 partida de la copia.' : 'Se sumaron ' + nuevos.length + ' partidas de la copia.';
+          save(); sync(); view.msg = nuevos.length === 1 ? 'Se sumó 1 partida de la copia.' : 'Se sumaron ' + nuevos.length + ' partidas de la copia.';
         } catch (e) { view.msg = 'Ese archivo no es una copia del anotador.'; }
         render();
       };
@@ -698,7 +866,7 @@ const ACT = {
     const typed = names.filter((nm, i) => (setup.names[i] || '').trim());
     S.pool = S.pool || {};
     if (key === 'eq') S.pool.eq = typed.concat((S.pool.eq || []).filter((o) => !typed.some((t) => t.toLowerCase() === o.toLowerCase()))).slice(0, 12);
-    else typed.forEach(addPlayer);
+    else if (typed.map(addPlayer).some(Boolean)) setTimeout(sync, 0);
     const pairs = setup.type === 'escoba' && setup.n === 4 && setup.pairs;
     const g = newGame(setup.type, pairs ? [names[0] + ' y ' + names[2], names[1] + ' y ' + names[3]] : names, setup.goal);
     if (pairs) g.seats = names;
@@ -710,9 +878,11 @@ const ACT = {
   undo() {
     const g = cur();
     if (!g || !g.hist || !g.hist.length) return;
-    if (g.recId) S.hist = (S.hist || []).filter((r) => r.id !== g.recId); // si se deshace el final, sale del historial
+    const estaba = !!g.recId;
+    if (estaba) dropRec(g.recId); // si se deshace el final, sale del historial
     const h = g.hist.slice(), prev = JSON.parse(h.pop());
     prev.hist = h; S.games[view.type] = prev; view.ask = false; save(); render();
+    if (estaba) sync();
   },
   tema(v) { S.tema = v; save(); applyTema(); render(); },
   // comparte el enlace de la app: abre el menú de compartir del teléfono o, si no hay, copia el enlace
@@ -803,6 +973,8 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'nuevoj') { e.preventDefault(); ACT.pnew(); return; }
+  if (e.key === 'Enter' && e.target.id === 'clubname') { e.preventDefault(); ACT.cnew(); return; }
+  if (e.key === 'Enter' && e.target.id === 'clubcode') { e.preventDefault(); ACT.cfind(); return; }
   if (e.key !== 'Enter' || !e.target.classList || !e.target.classList.contains('numin')) return;
   e.preventDefault();
   const all = Array.from(document.querySelectorAll('.numin')), k = all.indexOf(e.target);
@@ -823,8 +995,18 @@ function start(d) {
     if (back) { sessionStorage.removeItem(BACK); const b = JSON.parse(back); if (b.view) view = b.view; setup = b.setup || null; }
   } catch (e) {}
   applyTema();
-  render();
+  // enlace de invitación: ?club=CÓDIGO
+  let inv = '';
+  try { inv = (new URLSearchParams(location.search).get('club') || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (location.search) history.replaceState(null, '', location.pathname); } catch (e) {}
+  if (inv.length === 8 && !(S.club && S.club.code === inv)) {
+    view = { screen: 'stats', type: null, cform: 'join' };
+    if (S.club) { view.cmsg = 'Ya estás en el club «' + S.club.name + '». Para entrar a otro, primero salí de este.'; render(); }
+    else peekClub(inv);
+  } else { if (inv.length === 8) view = { screen: 'stats', type: null }; render(); }
+  sync();
 }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
+window.addEventListener('online', () => { sync(); });
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ S: S, view: view, setup: setup }));
 if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});

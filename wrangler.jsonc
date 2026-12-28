@@ -1,6 +1,10 @@
 {
-  // Sitio estático: Cloudflare sirve lo que hay en la carpeta public/
+  // El sitio está en public/. El Worker de src/worker.js solo atiende /api/ (el club de amigos).
   "name": "anotador-de-cartas",
+  "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./public" }
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "anotador-de-cartas", "database_id": "7d934879-fad5-4ac6-aeaf-890276aff771" }
+  ]
 }
