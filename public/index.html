@@ -90,7 +90,7 @@ background-color:var(--papel);background-image:radial-gradient(circle at calc(11
 .tabla{display:grid}
 .tabla>div{display:flex;align-items:baseline;justify-content:center;gap:calc(5*var(--u));line-height:calc(31*var(--u));height:calc(31*var(--u));border-bottom:calc(1.5*var(--u)) solid var(--ink);border-left:calc(1.5*var(--u)) solid var(--ink);font-size:calc(25*var(--u));font-weight:700;min-width:0}
 .tabla>div.k{border-left:0}
-.tabla>div.h{height:auto;line-height:1.15;border-bottom-width:calc(2*var(--u));border-left:0;font-size:calc(26*var(--u));overflow:hidden;white-space:nowrap}
+.tabla>div.h{height:auto;line-height:1.15;border-bottom-width:calc(2*var(--u));border-left:0;font-size:calc(26*var(--u));overflow:hidden;white-space:nowrap;display:block;text-align:center;text-overflow:ellipsis;padding:0 calc(2*var(--u))}
 .tabla>div.hoy{background:var(--fluo)}
 html[data-tema="pizarron"] .tabla>div.hoy{background:rgba(240,207,74,.22)}
 html[data-tema="pizarron"] .postit .red{color:#8A1F17}
@@ -128,6 +128,11 @@ html[data-tema="pizarron"] #grano{opacity:.4}
 .compacto .step button{height:calc(44*var(--u))}
 .compacto .pcol{min-height:calc(118*var(--u))}
 .compacto .fin{margin-top:calc(4*var(--u))}
+.deal{border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:calc(3*var(--u));padding:calc(9*var(--u)) calc(4*var(--u));margin:calc(-9*var(--u)) calc(-4*var(--u))}
+.chipn{font-size:calc(24*var(--u));min-height:calc(44*var(--u));padding:0 calc(12*var(--u));border-width:calc(1.5*var(--u))}
+.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.compacto .game{min-height:calc(50*var(--u))}
+.compacto .postit{padding:calc(8*var(--u)) calc(14*var(--u)) calc(10*var(--u))}
 /* tablero y controles: uno debajo del otro en teléfonos, lado a lado en pantallas anchas */
 .lay,.solo{flex:1;display:flex;flex-direction:column;gap:calc(12*var(--u));min-width:0}
 .board,.ctl{display:flex;flex-direction:column;gap:calc(12*var(--u));min-width:0}
@@ -201,8 +206,10 @@ function inis(names) {
   const first = names.map((n) => (n.trim()[0] || '?').toUpperCase());
   return names.map((n, i) => (first.filter((f) => f === first[i]).length > 1 ? n.trim().slice(0, 2) : first[i]));
 }
+// en los encabezados angostos, «Jugador 3» se abrevia para que no queden todos iguales al cortarse
+const corto = (nm) => nm.replace(/^Jugador (\d+)$/, 'Jug. $1');
 const y = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + last(a) : a[0] || '');
-const head = (t, sub, note) => '<div class="row head" style="gap:' + u(12) + '"><button class="caja back" data-a="home" aria-label="Volver a los juegos">←</button><div class="col grow"><h1>' + esc(t) + '</h1><div class="gris nw" style="font-size:' + us(19) + '">' + esc(sub) + '</div></div><div class="note">' + esc(note || '') + '</div></div>';
+const head = (t, sub, note, extra) => '<div class="row head" style="gap:' + u(12) + '"><button class="caja back" data-a="home" aria-label="Volver a los juegos">←</button><div class="col grow"><h1>' + esc(t) + '</h1><div class="gris nw" style="font-size:' + us(19) + '">' + esc(sub) + (extra ? (sub ? ' · ' : '') + extra : '') + '</div></div><div class="note">' + esc(note || '') + '</div></div>';
 
 function isOver(g) {
   if (g.type === 'truco') return g.scores.some((s) => s >= g.goal);
@@ -212,6 +219,28 @@ function isOver(g) {
   if (g.type === 'chancho') return g.letters.filter((k) => k < WORD.length).length <= 1;
   return false;
 }
+// Falta envido con malas y buenas: si los dos están en las malas, el que la gana se lleva la partida;
+// si alguno ya está en las buenas, vale lo que le falta al que va ganando.
+function faltaPts(g, i) {
+  const top = Math.max(g.scores[0], g.scores[1]);
+  if (g.goal === 30 && top < 15) return g.goal - g.scores[i];
+  return g.goal - top;
+}
+// ---------- quién reparte ----------
+const seatsOf = (g) => g.seats || g.names;
+function aliveSeat(g, k) {
+  if (g.type === 'chinchon') return last(g.log[k]) < g.goal;
+  if (g.type === 'chancho') return g.letters[k] < WORD.length;
+  return true;
+}
+function passDeal(g) {
+  const n = seatsOf(g).length;
+  let d = (g.deal || 0) % n;
+  for (let k = 0; k < n; k++) { d = (d + 1) % n; if (aliveSeat(g, d)) break; }
+  g.deal = d;
+}
+const dealer = (g) => { const s = seatsOf(g); return s[(g.deal || 0) % s.length]; };
+const dealBtn = (g) => '<button class="deal" data-a="deal" aria-label="Reparte ' + esc(dealer(g)) + '. Tocá para pasarle el mazo al siguiente.">reparte ' + esc(dealer(g)) + '</button>';
 const started = (g) => !!(g.hist && g.hist.length);
 const live = (g) => !!g && started(g) && !isOver(g);
 
@@ -301,7 +330,7 @@ function vHome() {
   }
   return '<div class="gris b">Anotador de cartas</div>' +
     '<div class="col"><h1 class="big">¿A qué jugamos?</h1>' + UNDER + '</div>' +
-    (lastG && !isOver(lastG) ? '<button class="postit" data-a="resume" data-v="' + S.last + '"><span class="red b" style="font-size:' + u(20) + '">seguir la partida →</span><span class="b" style="font-size:' + u(30) + ';line-height:1.05">' + esc(summary(lastG)) + '</span></button>' : '') +
+    (live(lastG) ? '<button class="postit" data-a="resume" data-v="' + S.last + '"><span class="red b" style="font-size:' + u(20) + '">seguir la partida →</span><span class="b clamp2" style="font-size:' + u(30) + ';line-height:1.05">' + esc(summary(lastG)) + '</span></button>' : '') +
     '<div class="duo" style="row-gap:' + u(4) + ';margin-top:' + u(4) + '">' + Object.keys(TYPES).map((k) => {
       const T = TYPES[k], on = live(S.games[k]);
       return '<button class="game" data-a="' + (on ? 'resume' : 'setup') + '" data-v="' + k + '"><span class="ico">' + ICONS[k] + '</span><span class="col grow"><span class="b" style="font-size:' + u(30) + ';line-height:1">' + T.name + '</span><span class="gris" style="font-size:' + us(19) + '">' + T.desc + '</span></span><span class="tag' + (on ? ' on' : '') + '">' + (on ? 'en curso' : T.tag) + '</span></button>';
@@ -318,17 +347,22 @@ function vSetup() {
     const ph = T.def ? T.def[i] : 'jugador ' + (i + 1);
     rows.push('<label class="campo"><span class="b" style="width:' + u(26) + ';font-size:' + u(28) + ';line-height:1.3">' + (i + 1) + '.</span><input id="nombre' + i + '" data-f="name" data-i="' + i + '" value="' + esc(setup.names[i] || '') + '" placeholder="' + esc(ph) + '" autocomplete="off" autocapitalize="words" maxlength="14" aria-label="Nombre ' + (i + 1) + '"></label>');
   }
+  // nombres que ya se usaron, para no tener que escribirlos de nuevo
+  const usados = Array.from({ length: setup.n }, (_, i) => (setup.names[i] || '').trim().toLowerCase());
+  const pool = ((S.pool || {})[setup.type === 'truco' ? 'eq' : 'ju'] || []).filter((nm) => usados.indexOf(nm.toLowerCase()) < 0).slice(0, 8);
+  const chips = pool.length && usados.some((x) => !x) ? '<div class="col" style="gap:' + u(4) + '"><div class="gris" style="font-size:' + us(19) + '">ya jugaron, tocá para sumarlos:</div><div class="row" style="flex-wrap:wrap;gap:' + u(6) + ' ' + u(8) + '">' + pool.map((nm) => '<button class="caja chipn" data-a="usename" data-v="' + esc(nm) + '">' + esc(nm) + '</button>').join('') + '</div></div>' : '';
+  const parejas = setup.type === 'escoba' && setup.n === 4 ? '<div class="row between" style="margin-top:' + u(6) + '"><div class="col"><div class="b" style="font-size:' + u(26) + '">Jugamos</div>' + (setup.pairs ? '<div class="gris" style="font-size:' + us(19) + ';line-height:1">1 y 3 contra 2 y 4</div>' : '') + '</div><div class="row" style="gap:' + u(10) + '">' + pick('cada uno', !setup.pairs, 'pairs', 0, 'style="font-size:' + u(24) + '"') + pick('en parejas', !!setup.pairs, 'pairs', 1, 'style="font-size:' + u(24) + '"') + '</div></div>' : '';
   return '<div class="solo"><div class="row head" style="gap:' + u(12) + '"><button class="caja back" data-a="home" aria-label="Volver a los juegos">←</button><div class="col grow"><div class="red b" style="font-size:' + us(20) + '">' + T.name + ', con ' + T.tag + '</div><h1>' + (T.who || '¿Quiénes juegan?') + '</h1></div></div>' +
     (T.counts.length > 1 ? '<div class="row between"><div class="b" style="font-size:' + u(26) + '">Somos</div><div class="row" style="flex-wrap:wrap;justify-content:flex-end">' + T.counts.map((c) => pick(c, setup.n === c, 'count', c)).join('') + '</div></div>' : '') +
-    '<div class="col" style="gap:' + u(6) + '">' + rows.join('') + '</div>' +
+    '<div class="col" style="gap:' + u(6) + '">' + rows.join('') + '</div>' + chips + parejas +
     (T.goals ? '<div class="row between" style="margin-top:' + u(6) + '"><div class="b" style="font-size:' + u(26) + '">' + T.goalLabel + '</div><div class="row">' + T.goals.map((c) => pick(c, setup.goal === c, 'goal', c)).join('') + '</div></div>' : '') +
     '<div class="spacer"></div><button class="caja fluo" data-a="start" style="height:' + u(62) + ';font-size:' + u(32) + '">repartir y anotar →</button></div>';
 }
 
 function vTruco(g) {
   const goal = g.goal, dos = goal === 30, over = isOver(g);
-  const falta = goal - Math.max(g.scores[0], g.scores[1]);
-  const amt = g.n === 'falta' ? falta : g.n;
+  const amtDe = (i) => (g.n === 'falta' ? faltaPts(g, i) : g.n);
+  const gana = g.n === 'falta' && amtDe(0) !== amtDe(1);
   const short = g.names.map((n) => (n.length > 8 ? n.slice(0, 7) + '.' : n).toLowerCase());
   const col = (i) => {
     const sc = g.scores[i];
@@ -337,7 +371,7 @@ function vTruco(g) {
     const buenas = dos ? '<div style="height:' + u(6) + '"></div>' + [0, 1, 2].map((k) => sq(sc - 15 - k * 5, 15 + k * 5, i)).join('') : '';
     const phase = sc >= goal ? '¡ganaron!' : (dos ? (sc >= 15 ? 'en las buenas' : 'en las malas') : '');
     const pop = fresh && fresh[i] !== undefined ? ' pop' : '';
-    return '<div class="tcol' + (i === 0 ? ' div' : '') + (over ? '' : ' tap" role="button" tabindex="0" data-a="tadd" data-v="' + i + '" aria-label="Sumar ' + amt + ' a ' + esc(g.names[i])) + '"><div class="tname">' + esc(g.names[i]) + '</div><div class="tbody">' + (dos ? '<div class="raya"></div>' : '') +
+    return '<div class="tcol' + (i === 0 ? ' div' : '') + (over ? '' : ' tap" role="button" tabindex="0" data-a="tadd" data-v="' + i + '" aria-label="Sumar ' + amtDe(i) + ' a ' + esc(g.names[i])) + '"><div class="tname">' + esc(g.names[i]) + '</div><div class="tbody">' + (dos ? '<div class="raya"></div>' : '') +
       '<div class="stack">' + malas + buenas + '</div>' +
       '<div class="col grow"><div class="col c between" style="height:calc(var(--tsq)*3 + ' + u(8) + ')"><div class="col c"><div class="num' + pop + '">' + sc + '</div><div class="gris nw" style="font-size:' + us(20) + '">' + phase + '</div><div class="red b nw" style="min-height:' + u(26) + '">' + (g.pica && g.pend[i] ? 'pica +' + g.pend[i] : '') + '</div></div>' + (dos ? '<div class="gris lab">malas</div>' : '') + '</div>' + (dos ? '<div class="gris lab" style="margin-top:' + u(6) + '">buenas</div>' : '') + '</div>' +
       '</div></div>';
@@ -351,14 +385,14 @@ function vTruco(g) {
   const w = g.scores[0] >= goal ? 0 : 1;
   const ctl = over ? fin(g, 'Partida para ' + g.names[w], g.scores[w] + ' a ' + g.scores[1 - w]) :
     '<div class="spacer"></div>' +
-    '<div class="col" style="gap:' + u(2) + '"><div class="row between" style="margin-right:' + u(10) + '"><div class="gris" style="font-size:' + us(20) + '">¿cuántos puntos?</div>' + pick('falta envido', g.n === 'falta', 'amt', 'falta', 'style="font-size:' + u(23) + ';height:' + u(40) + '" aria-label="Falta envido, ' + falta + ' puntos"') + '</div>' +
+    '<div class="col" style="gap:' + u(2) + '"><div class="row between" style="margin-right:' + u(10) + '"><div class="gris" style="font-size:' + us(20) + '">¿cuántos puntos?</div>' + pick('falta envido', g.n === 'falta', 'amt', 'falta', 'style="font-size:' + u(23) + ';height:' + u(40) + '" aria-label="Falta envido"') + '</div>' +
     '<div class="amts">' + [1, 2, 3, 4, 5, 6, 7].map((v) => pick(v, g.n === v, 'amt', v)).join('') + '</div></div>' +
-    '<div class="grid2">' + [0, 1].map((i) => '<button class="caja fluo nw" data-a="tadd" data-v="' + i + '" style="height:' + u(60) + ';font-size:' + u(30) + ';padding:0;overflow:hidden">+' + amt + ' ' + esc(short[i]) + '</button>').join('') + '</div>' +
+    '<div class="grid2">' + [0, 1].map((i) => '<button class="caja fluo nw" data-a="tadd" data-v="' + i + '" style="height:' + u(60) + ';font-size:' + u(30) + ';padding:0;overflow:hidden">+' + amtDe(i) + ' ' + esc(short[i]) + '</button>').join('') + '</div>' +
     '<div class="row between" style="margin:0 ' + u(8) + ';gap:' + u(10) + '">' + pick('pica pica', g.pica, 'pica', 1, 'style="font-size:' + u(27) + '"') + '<div class="row' + (g.pica ? '' : ' gris') + '" style="gap:' + u(12) + '"><span class="nw" style="font-size:' + us(21) + '">diferencia:</span>' + pick('con', g.pica && g.dif, 'dif', 1, 'style="font-size:' + u(24) + ';color:inherit" aria-label="Con diferencia"') + pick('sin', g.pica && !g.dif, 'dif', 0, 'style="font-size:' + u(24) + ';color:inherit" aria-label="Sin diferencia"') + '</div></div>' +
     (g.pica ? '<button class="caja fluo nw" data-a="picaclose" style="font-size:' + u(26) + ';padding:0;overflow:hidden">' + esc(picaText) + '</button>' : '') +
     foot(g);
   return head('Truco', 'a ' + goal + (g.pica ? ', en pica pica' : ''), status) +
-    '<div class="lay"><div class="board"><div class="tcols">' + col(0) + col(1) + '</div>' + (over || g.hist.length > 2 ? '' : '<div class="aviso">tocá un lado para sumarle +' + amt + '</div>') + '</div><div class="ctl">' + ctl + '</div></div>';
+    '<div class="lay"><div class="board"><div class="tcols">' + col(0) + col(1) + '</div>' + (over ? '' : (gana ? '<div class="aviso red">en las malas, la falta vale la partida: tocá al que ganó</div>' : (g.hist.length > 2 ? '' : '<div class="aviso">tocá un lado para sumarle +' + amtDe(0) + '</div>'))) + '</div><div class="ctl">' + ctl + '</div></div>';
 }
 
 function vEscoba(g) {
@@ -366,14 +400,14 @@ function vEscoba(g) {
   const totals = g.log.map(last);
   const hand = g.names.map((_, i) => g.esc[i] + Object.keys(g.picks).filter((k) => g.picks[k] === i).length);
   const over = isOver(g), best = Math.max.apply(null, totals);
-  const cols = g.names.map((nm, i) => '<div class="pcol"><div class="pname">' + esc(nm) + '</div>' + g.log[i].slice(1, -1).slice(-3).map((v) => '<div class="old">' + v + '</div>').join('') + '<div class="tot">' + totals[i] + '</div><div class="red b" style="min-height:' + u(26) + '">' + (totals[i] >= g.goal ? '¡' + g.goal + '!' : (hand[i] ? '+' + hand[i] : '')) + '</div></div>').join('');
-  const cat = (key, label, hint) => '<div class="cat"><div class="col"><div class="b" style="font-size:' + u(27) + ';line-height:1">' + label + '</div><div class="gris nw" style="font-size:' + us(19) + ';line-height:1">' + hint + '</div></div><div class="chips">' + g.names.map((nm, i) => (key === 'esc' ? pick(g.esc[i] ? I[i] + '·' + g.esc[i] : I[i], g.esc[i] > 0, 'eesc', i, 'aria-label="Sumar una escoba a ' + esc(nm) + '"') : pick(I[i], g.picks[key] === i, 'epick', key + ':' + i, 'aria-label="' + label + ' para ' + esc(nm) + '"'))).join('') + '</div></div>';
+  const cols = g.names.map((nm, i) => '<div class="pcol"><div class="pname">' + esc(n > 3 ? corto(nm) : nm) + '</div>' + g.log[i].slice(1, -1).slice(-3).map((v) => '<div class="old">' + v + '</div>').join('') + '<div class="tot">' + totals[i] + '</div><div class="red b" style="min-height:' + u(26) + '">' + (totals[i] >= g.goal ? '¡' + g.goal + '!' : (hand[i] ? '+' + hand[i] : '')) + '</div></div>').join('');
+  const cat = (key, label, hint) => '<div class="cat"><div class="col"><div class="b" style="font-size:' + u(27) + ';line-height:1">' + label + '</div><div class="' + (key === 'esc' && view.menos ? 'red' : 'gris') + ' nw" style="font-size:' + us(19) + ';line-height:1">' + hint + '</div></div><div class="chips">' + g.names.map((nm, i) => (key === 'esc' ? pick(g.esc[i] ? I[i] + '·' + g.esc[i] : I[i], g.esc[i] > 0, 'eesc', i, 'aria-label="Sumar una escoba a ' + esc(nm) + '"') : pick(I[i], g.picks[key] === i, 'epick', key + ':' + i, 'aria-label="' + label + ' para ' + esc(nm) + '"'))).join('') + '</div></div>';
   const total = sum(hand);
   const ctl = over ? fin(g, 'Partida para ' + y(g.names.filter((_, i) => totals[i] === best)), 'con ' + best + ' puntos') :
     '<div class="col" style="gap:' + u(4) + '"><div class="row between linea" style="align-items:baseline"><h2 class="nw" style="font-size:' + u(n > 4 ? 24 : 28) + '">¿Quién se lleva cada punto?</h2><div class="red b nw">' + total + (total === 1 ? ' punto' : ' puntos') + '</div></div>' +
-    cat('esc', 'Escobas', 'tocá para sumar una') + cat('cartas', 'Cartas', 'el que juntó más') + cat('oros', 'Oros', 'el que juntó más') + cat('siete', 'Siete de oro', 'el siete velo') + cat('setenta', 'Setenta', 'los mejores sietes') + '</div>' +
+    cat('esc', 'Escobas', (view.menos ? '−1 por toque · ' : '+1 por toque · ') + '<button class="deal" data-a="emenos">' + (view.menos ? 'listo' : 'restar') + '</button>') + cat('cartas', 'Cartas', 'el que juntó más') + cat('oros', 'Oros', 'el que juntó más') + cat('siete', 'Siete de oro', 'el siete velo') + cat('setenta', 'Setenta', 'los mejores sietes') + '</div>' +
     '<div class="spacer"></div><button class="caja fluo" data-a="eclose" style="height:' + u(60) + ';font-size:' + u(32) + '">cerrar la mano y sumar</button>' + foot(g);
-  return head('Escoba de 15', 'a ' + g.goal + ' puntos', over ? '¡terminó!' : 'mano ' + g.log[0].length) +
+  return head('Escoba de 15', 'a ' + g.goal + ' puntos', over ? '¡terminó!' : 'mano ' + g.log[0].length, over ? '' : dealBtn(g)) +
     '<div class="lay"><div class="board"><div class="cols" style="grid-template-columns:repeat(' + n + ',minmax(0,1fr))">' + cols + '</div></div><div class="ctl">' + ctl + '</div></div>';
 }
 
@@ -383,7 +417,7 @@ function vEstratega(g) {
   const pts = (b, w) => (b === w ? 10 + w : 0);
   const wide = n <= 4;
   const cell = (b, w, hoy) => '<div class="' + (hoy ? 'hoy' : '') + '"' + (b === w ? '' : ' style="color:var(--red)"') + '>' + (wide ? '<small>' + b + '/' + w + '</small>' : '') + pts(b, w) + '</div>';
-  let t = '<div class="h k"><small>cartas</small></div>' + g.names.map((nm) => '<div class="h">' + esc(wide ? nm : nm.slice(0, 4)) + '</div>').join('');
+  let t = '<div class="h k"><small>cartas</small></div>' + g.names.map((nm) => '<div class="h">' + esc(wide ? corto(nm) : corto(nm).replace('Jug. ', 'J').slice(0, 4)) + '</div>').join('');
   for (let r = 0; r < R; r++) {
     const hoy = r === round;
     t += '<div class="k' + (hoy ? ' hoy' : '') + '">' + (r + 1) + '</div>';
@@ -415,20 +449,20 @@ function vEstratega(g) {
       '<div class="row between"><button class="link" data-a="ephase" data-v="pide">← corregir lo pedido</button><div class="aviso' + (ok ? '' : ' red') + '" style="text-align:right">' + (ok ? '' : 'tienen que sumar ' + cards + manos) + '</div></div>' +
       '<div class="spacer"></div><button class="caja' + (ok ? ' fluo' : ' off') + '" data-a="rclose" aria-disabled="' + !ok + '" style="height:' + u(60) + ';font-size:' + u(30) + '">cerrar la ronda y sumar</button>' + foot(g);
   }
-  return head('Estratega', 'cumplir: 10 + manos · errar: 0', over ? '¡terminó!' : 'ronda ' + (round + 1) + ' de ' + R) +
-    '<div class="lay"><div class="board"><div class="tabla" style="grid-template-columns:' + u(46) + ' repeat(' + n + ',minmax(0,1fr))">' + t + '</div></div><div class="ctl">' + ctl + '</div></div>';
+  return head('Estratega', over ? 'cumplir: 10 + manos · errar: 0' : '', over ? '¡terminó!' : 'ronda ' + (round + 1) + ' de ' + R, over ? '' : dealBtn(g)) +
+    '<div class="lay"><div class="board"><div class="tabla" style="grid-template-columns:' + u(46) + ' repeat(' + n + ',minmax(0,1fr))">' + t + '</div>' + (over ? '' : '<div class="gris" style="font-size:' + us(19) + ';line-height:1">cumplir: 10 + manos · errar: 0</div>') + '</div><div class="ctl">' + ctl + '</div></div>';
 }
 
 function vChinchon(g) {
   const n = g.names.length, totals = g.log.map(last);
   const out = totals.map((t) => t >= g.goal);
   const alive = g.names.filter((_, i) => !out[i]);
-  const cols = g.names.map((nm, i) => '<div class="pcol"><div class="pname"' + (out[i] ? ' style="color:var(--red);text-decoration:line-through"' : '') + '>' + esc(nm) + '</div>' + g.log[i].slice(1, -1).slice(-3).map((v) => '<div class="old">' + v + '</div>').join('') + '<div class="tot"' + (out[i] ? ' style="color:var(--red)"' : '') + '>' + totals[i] + '</div><div class="red b" style="min-height:' + u(26) + '">' + (out[i] ? 'afuera' : '') + '</div></div>').join('');
-  const rows = g.names.map((nm, i) => (out[i] ? '' : '<div class="row between" style="gap:' + u(8) + '"><label for="pts' + i + '" class="b nw grow" style="font-size:' + u(27) + ';overflow:hidden;text-overflow:ellipsis">' + esc(nm) + '</label><button class="caja" data-a="cten" data-v="' + i + '" style="font-size:' + u(22) + ';min-height:' + u(46) + ';min-width:' + u(56) + '" aria-label="' + esc(nm) + ' cortó, menos diez">−10</button><input class="numin" id="pts' + i + '" data-f="entry" data-i="' + i + '" value="' + esc(g.entry[i]) + '" inputmode="numeric" placeholder="0" autocomplete="off" maxlength="4"></div>')).join('');
+  const cols = g.names.map((nm, i) => '<div class="pcol"><div class="pname"' + (out[i] ? ' style="color:var(--red);text-decoration:line-through"' : '') + '>' + esc(n > 3 ? corto(nm) : nm) + '</div>' + g.log[i].slice(1, -1).slice(-3).map((v) => '<div class="old">' + v + '</div>').join('') + '<div class="tot"' + (out[i] ? ' style="color:var(--red)"' : '') + '>' + totals[i] + '</div><div class="red b" style="min-height:' + u(26) + '">' + (out[i] ? 'afuera' : '') + '</div></div>').join('');
+  const rows = g.names.map((nm, i) => (out[i] ? '' : '<div class="row between" style="gap:' + u(8) + '"><label for="pts' + i + '" class="b nw grow" style="font-size:' + u(27) + ';overflow:hidden;text-overflow:ellipsis">' + esc(nm) + '</label><button class="caja" data-a="cten" data-v="' + i + '" style="font-size:' + u(22) + ';min-height:' + u(46) + ';min-width:' + u(56) + '" aria-label="' + esc(nm) + ' cortó, menos diez">−10</button><input class="numin" id="pts' + i + '" data-f="entry" data-i="' + i + '" value="' + esc(g.entry[i]) + '" inputmode="numeric" enterkeyhint="' + (g.names.some((_, j) => j > i && !out[j]) ? 'next' : 'done') + '" placeholder="0" autocomplete="off" maxlength="4"></div>')).join('');
   const over = alive.length <= 1;
   const ctl = over ? fin(g, alive.length ? 'Partida para ' + alive[0] : 'Se fueron todos', alive.length ? 'quedó con ' + totals[g.names.indexOf(alive[0])] : '') :
     '<div class="linea"><h2 style="font-size:' + u(28) + '">¿Con cuánto quedó cada uno?</h2></div><div class="col" style="gap:' + u(6) + '">' + rows + '</div><div class="spacer"></div><button class="caja fluo" data-a="cclose" style="height:' + u(60) + ';font-size:' + u(32) + '">cerrar la mano y sumar</button>' + foot(g);
-  return head('Chinchón', 'afuera a ' + g.goal, over ? '¡terminó!' : 'mano ' + g.log[0].length) +
+  return head('Chinchón', 'afuera a ' + g.goal, over ? '¡terminó!' : 'mano ' + g.log[0].length, over ? '' : dealBtn(g)) +
     '<div class="lay"><div class="board"><div class="cols" style="grid-template-columns:repeat(' + n + ',minmax(0,1fr))">' + cols + '</div></div><div class="ctl">' + ctl + '</div></div>';
 }
 
@@ -440,7 +474,7 @@ function vChancho(g) {
       '<div class="row" style="align-items:flex-end;gap:' + u(5) + '">' + WORD.split('').map((ch, j) => '<div class="slot' + (j < k ? ' ok' : '') + '">' + (j < k ? ch : '') + '</div>').join('') + '<div class="grow"></div>' + (out || over ? '' : '<button class="caja fluo" data-a="chlose" data-v="' + i + '" style="font-size:' + u(25) + ';padding:0 ' + u(12) + '" aria-label="' + esc(nm) + ' perdió la mano">perdió</button>') + '</div></div>';
   }).join('');
   const alive = g.names.filter((_, i) => g.letters[i] < L);
-  return head('Chancho', 'el que pierde la mano suma una letra', over ? '¡terminó!' : 'mano ' + (sum(g.letters) + 1)) + '<div class="duo" style="gap:' + u(16) + ' ' + u(30) + '">' + rows + '</div>' +
+  return head('Chancho', over ? 'el que pierde la mano suma una letra' : '', over ? '¡terminó!' : 'mano ' + (sum(g.letters) + 1), over ? '' : dealBtn(g)) + '<div class="duo" style="gap:' + u(16) + ' ' + u(30) + '">' + rows + '</div>' +
     (over ? fin(g, alive.length ? 'Partida para ' + alive[0] : 'Todos chanchos', 'el único que no fue chancho') : '<div class="spacer"></div>' + foot(g));
 }
 
@@ -472,7 +506,7 @@ function fit() {
   app.classList.remove('compacto');
   const t = document.querySelector('.tcols');
   if (t) t.style.removeProperty('--tsq');
-  if (view.screen !== 'game' || over() <= 0) return;
+  if (view.screen === 'setup' || over() <= 0) return;
   const first = t && t.querySelector('.sq');
   if (first) {
     const size = first.getBoundingClientRect().height;
@@ -492,7 +526,8 @@ const ACT = {
   resume(v) { if (S.games[v]) { S.last = v; save(); view = { screen: 'game', type: v }; render(); window.scrollTo(0, 0); } },
   setup(v) {
     const T = TYPES[v], old = S.games[v];
-    setup = { type: v, n: old ? old.names.length : T.n, names: old ? old.names.slice() : [], goal: old ? old.goal : T.goal };
+    const prev = old ? seatsOf(old) : [];
+    setup = { type: v, n: old ? prev.length : T.n, names: prev.map((nm) => (/^Jugador \d+$/.test(nm) || (T.def && T.def.indexOf(nm) >= 0) ? '' : nm)), goal: old ? old.goal : T.goal, pairs: !!(old && old.seats) };
     view = { screen: 'setup', type: v }; render(); window.scrollTo(0, 0);
   },
   // «partida nueva»: si hay una partida empezada, primero pregunta
@@ -500,15 +535,31 @@ const ACT = {
   askno() { view.ask = false; render(); },
   rematch() {
     const g = cur(); if (!g) return;
-    S.games[g.type] = newGame(g.type, g.names.slice(), g.goal); S.last = g.type;
+    const ng = newGame(g.type, g.names.slice(), g.goal);
+    if (g.seats) ng.seats = g.seats.slice();
+    ng.deal = g.deal || 0; passDeal(ng);
+    S.games[g.type] = ng; S.last = g.type;
     save(); render(); window.scrollTo(0, 0);
   },
   count(v) { setup.n = +v; render(); },
+  pairs(v) { setup.pairs = v === '1'; render(); },
+  usename(v) {
+    for (let i = 0; i < setup.n; i++) { if (!(setup.names[i] || '').trim()) { setup.names[i] = v; break; } }
+    render();
+  },
   goal(v) { setup.goal = +v; render(); },
   start() {
     const T = TYPES[setup.type], names = [];
     for (let i = 0; i < setup.n; i++) names.push((setup.names[i] || '').trim() || (T.def ? T.def[i] : 'Jugador ' + (i + 1)));
-    S.games[setup.type] = newGame(setup.type, names, setup.goal);
+    // recuerda los nombres escritos para ofrecerlos la próxima vez
+    const key = setup.type === 'truco' ? 'eq' : 'ju';
+    const typed = names.filter((nm, i) => (setup.names[i] || '').trim());
+    S.pool = S.pool || {};
+    S.pool[key] = typed.concat((S.pool[key] || []).filter((o) => !typed.some((t) => t.toLowerCase() === o.toLowerCase()))).slice(0, 12);
+    const pairs = setup.type === 'escoba' && setup.n === 4 && setup.pairs;
+    const g = newGame(setup.type, pairs ? [names[0] + ' y ' + names[2], names[1] + ' y ' + names[3]] : names, setup.goal);
+    if (pairs) g.seats = names;
+    S.games[setup.type] = g;
     S.last = setup.type; view = { screen: 'game', type: setup.type }; setup = null;
     save(); render(); window.scrollTo(0, 0);
   },
@@ -520,13 +571,14 @@ const ACT = {
   },
   tema(v) { S.tema = v; save(); applyTema(); render(); },
   install() { if (!installEvt) return; const e = installEvt; installEvt = null; try { e.prompt(); } catch (err) {} render(); },
+  deal() { tweak((g) => { passDeal(g); }); },
   // truco
   amt(v) { tweak((g) => { g.n = v === 'falta' ? 'falta' : +v; }); },
   pica() { tweak((g) => { g.pica = !g.pica; }); },
   dif(v) { tweak((g) => { g.dif = v === '1'; g.pica = true; }); },
   tadd(v) {
     mut((g) => {
-      const i = +v, amt = g.n === 'falta' ? g.goal - Math.max(g.scores[0], g.scores[1]) : g.n;
+      const i = +v, amt = g.n === 'falta' ? faltaPts(g, i) : g.n;
       if (amt <= 0 || isOver(g)) return false;
       if (g.pica) g.pend[i] += amt; else { fresh = {}; fresh[i] = g.scores[i]; g.scores[i] = clamp(g.scores[i] + amt, 0, g.goal); }
       g.n = 1; buzz();
@@ -543,13 +595,14 @@ const ACT = {
   },
   // escoba
   epick(v) { const p = v.split(':'); mut((g) => { g.picks[p[0]] = g.picks[p[0]] === +p[1] ? null : +p[1]; }); },
-  eesc(v) { mut((g) => { g.esc[+v] = (g.esc[+v] + 1) % 7; }); },
+  eesc(v) { const m = !!view.menos; mut((g) => { const k = +v; if (m) { if (!g.esc[k]) return false; g.esc[k]--; } else { if (g.esc[k] >= 12) return false; g.esc[k]++; } }); view.menos = m; render(); },
+  emenos() { view.menos = !view.menos; render(); },
   eclose() {
     mut((g) => {
       const hand = g.names.map((_, i) => g.esc[i] + Object.keys(g.picks).filter((k) => g.picks[k] === i).length);
       if (!sum(hand)) return false;
       g.log = g.log.map((l, i) => l.concat([last(l) + hand[i]]));
-      g.picks = { cartas: null, oros: null, siete: null, setenta: null }; g.esc = g.names.map(() => 0); buzz();
+      g.picks = { cartas: null, oros: null, siete: null, setenta: null }; g.esc = g.names.map(() => 0); passDeal(g); view.menos = false; buzz();
     });
   },
   // estratega
@@ -566,7 +619,7 @@ const ACT = {
     mut((g) => {
       const cards = Math.min(g.done.length + 1, g.goal);
       if (g.done.length >= g.goal || sum(g.won) !== cards) return false;
-      g.done.push({ b: g.bids, w: g.won }); g.bids = g.names.map(() => 0); g.won = g.names.map(() => 0); g.phase = 'pide'; buzz();
+      g.done.push({ b: g.bids, w: g.won }); g.bids = g.names.map(() => 0); g.won = g.names.map(() => 0); g.phase = 'pide'; passDeal(g); buzz();
     });
   },
   // chinchón
@@ -576,11 +629,11 @@ const ACT = {
       const add = g.entry.map((e) => parseInt(e, 10) || 0);
       if (g.entry.every((e) => String(e).trim() === '')) return false;
       g.log = g.log.map((l, i) => l.concat([last(l) + (last(l) >= g.goal ? 0 : add[i])]));
-      g.entry = g.names.map(() => ''); buzz();
+      g.entry = g.names.map(() => ''); passDeal(g); buzz();
     });
   },
   // chancho y palitos
-  chlose(v) { mut((g) => { if (g.letters[+v] >= WORD.length || isOver(g)) return false; g.letters[+v]++; buzz(); }); },
+  chlose(v) { mut((g) => { if (g.letters[+v] >= WORD.length || isOver(g)) return false; g.letters[+v]++; passDeal(g); buzz(); }); },
   padd(v) { const p = v.split(':'); mut((g) => { const old = g.scores[+p[0]], nv = Math.max(0, old + (+p[1])); if (nv === old) return false; if (nv > old) { fresh = {}; fresh[+p[0]] = old; } g.scores[+p[0]] = nv; buzz(); }); }
 };
 document.addEventListener('click', (e) => {
@@ -591,6 +644,12 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' && e.key !== ' ') return;
   const el = e.target.closest && e.target.closest('[role="button"][data-a]');
   if (el && el === e.target && ACT[el.dataset.a]) { e.preventDefault(); ACT[el.dataset.a](el.dataset.v, el); }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || !e.target.classList || !e.target.classList.contains('numin')) return;
+  e.preventDefault();
+  const all = Array.from(document.querySelectorAll('.numin')), k = all.indexOf(e.target);
+  if (k < all.length - 1) { all[k + 1].focus(); all[k + 1].select(); } else { e.target.blur(); ACT.cclose(); }
 });
 document.addEventListener('input', (e) => {
   const el = e.target, i = +el.dataset.i;
