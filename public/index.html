@@ -414,7 +414,8 @@ function vEscoba(g) {
 function vEstratega(g) {
   const n = g.names.length, R = g.goal, round = g.done.length, over = round >= R;
   const cards = Math.min(round + 1, R), hizo = g.phase === 'hizo';
-  const pts = (b, w) => (b === w ? 10 + w : 0);
+  // el que cumple lo que pidió suma 10 más las manos que hizo; el que no cumple suma solo las manos que hizo
+  const pts = (b, w) => (b === w ? 10 + w : w);
   const wide = n <= 4;
   const cell = (b, w, hoy) => '<div class="' + (hoy ? 'hoy' : '') + '"' + (b === w ? '' : ' style="color:var(--red)"') + '>' + (wide ? '<small>' + b + '/' + w + '</small>' : '') + pts(b, w) + '</div>';
   let t = '<div class="h k"><small>cartas</small></div>' + g.names.map((nm) => '<div class="h">' + esc(wide ? corto(nm) : corto(nm).replace('Jug. ', 'J').slice(0, 4)) + '</div>').join('');
@@ -449,8 +450,8 @@ function vEstratega(g) {
       '<div class="row between"><button class="link" data-a="ephase" data-v="pide">← corregir lo pedido</button><div class="aviso' + (ok ? '' : ' red') + '" style="text-align:right">' + (ok ? '' : 'tienen que sumar ' + cards + manos) + '</div></div>' +
       '<div class="spacer"></div><button class="caja' + (ok ? ' fluo' : ' off') + '" data-a="rclose" aria-disabled="' + !ok + '" style="height:' + u(60) + ';font-size:' + u(30) + '">cerrar la ronda y sumar</button>' + foot(g);
   }
-  return head('Estratega', over ? 'cumplir: 10 + manos · errar: 0' : '', over ? '¡terminó!' : 'ronda ' + (round + 1) + ' de ' + R, over ? '' : dealBtn(g)) +
-    '<div class="lay"><div class="board"><div class="tabla" style="grid-template-columns:' + u(46) + ' repeat(' + n + ',minmax(0,1fr))">' + t + '</div>' + (over ? '' : '<div class="gris" style="font-size:' + us(19) + ';line-height:1">cumplir: 10 + manos · errar: 0</div>') + '</div><div class="ctl">' + ctl + '</div></div>';
+  return head('Estratega', over ? 'cumplir: 10 + manos · errar: solo las manos' : '', over ? '¡terminó!' : 'ronda ' + (round + 1) + ' de ' + R, over ? '' : dealBtn(g)) +
+    '<div class="lay"><div class="board"><div class="tabla" style="grid-template-columns:' + u(46) + ' repeat(' + n + ',minmax(0,1fr))">' + t + '</div>' + (over ? '' : '<div class="gris" style="font-size:' + us(19) + ';line-height:1">cumplir: 10 + manos · errar: solo las manos</div>') + '</div><div class="ctl">' + ctl + '</div></div>';
 }
 
 function vChinchon(g) {
