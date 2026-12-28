@@ -1,7 +1,7 @@
 // Guarda la app en el teléfono para que funcione sin conexión.
 // Al publicar una versión nueva, cambiá el número de VERSION.
-const VERSION = 'anotador-v2';
-const FILES = ['./', 'index.html', 'caveat.woff2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png', 'icon-180.png'];
+const VERSION = 'anotador-v3';
+const FILES = ['./', 'caveat.woff2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png', 'icon-180.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
@@ -15,6 +15,6 @@ self.addEventListener('fetch', (e) => {
       const copy = res.clone();
       if (res.ok && new URL(e.request.url).origin === location.origin) caches.open(VERSION).then((c) => c.put(e.request, copy));
       return res;
-    }).catch(() => caches.match('index.html')))
+    }).catch(() => caches.match('./')))
   );
 });
