@@ -115,6 +115,8 @@ html[data-tema="pizarron"] #app{background-image:none}
 .fin h2{font-size:calc(44*var(--u));line-height:1.05}
 .tcol.tap{cursor:pointer;-webkit-user-select:none;user-select:none;border-radius:calc(6*var(--u))}
 .tcol.tap:active{background:rgba(255,233,122,.35)}
+/* mientras se dibuja un palito, su cuadro va sin el filtro de tinta: en algunos teléfonos el filtro tapaba el trazo animado */
+.sq.nueva{filter:none}
 @keyframes trazo{to{stroke-dashoffset:0}}
 @keyframes pop{0%{transform:scale(1.28)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:no-preference){
@@ -210,15 +212,19 @@ const us = (n) => 'max(calc(' + n + '*var(--u)),14.5px)';
 const SQ = ['M9 43C8 32 10 20 9 8', 'M7 9C18 8 31 10 43 8', 'M42 7C43 18 41 31 42 43', 'M44 42C32 43 19 41 7 42', 'M9 41C19 32 30 20 42 9'];
 // palitos recién anotados, para dibujarlos con animación: { índice del jugador: puntaje anterior }
 let fresh = null;
+// cuánto dura el dibujo de los palitos nuevos de esta pantalla, para dejarlos fijos al terminar
+let drawMs = 0, drawT = 0;
 // n: palitos de este cuadro · first: número del primer palito del cuadro · who: jugador
 function sq(n, first, who) {
   const c = Math.max(0, Math.min(5, n));
-  let s = '';
+  let s = '', nueva = false;
   for (let j = 0; j < c; j++) {
     const isNew = fresh && fresh[who] !== undefined && first + j >= fresh[who];
-    s += '<path' + (isNew ? ' class="draw" style="animation-delay:' + Math.min(first + j - fresh[who], 14) * 70 + 'ms"' : '') + ' d="' + SQ[j] + '"/>';
+    const delay = isNew ? Math.min(first + j - fresh[who], 14) * 70 : 0;
+    if (isNew) { nueva = true; drawMs = Math.max(drawMs, delay + 240); }
+    s += '<path' + (isNew ? ' class="draw" style="animation-delay:' + delay + 'ms"' : '') + ' d="' + SQ[j] + '"/>';
   }
-  return '<svg class="sq" viewBox="0 0 50 50" aria-hidden="true">' + s + '</svg>';
+  return '<svg class="sq' + (nueva ? ' nueva' : '') + '" viewBox="0 0 50 50" aria-hidden="true">' + s + '</svg>';
 }
 const ring = (on) => '<svg class="ring' + (on ? ' on' : '') + '" viewBox="0 0 90 52" preserveAspectRatio="none" aria-hidden="true"><path d="M8 28C5 12 28 4 50 5c22 1 36 10 33 24-3 13-26 19-48 17C16 44 6 39 9 24"/></svg>';
 const pick = (label, on, a, v, extra) => '<button class="pick" data-a="' + a + '" data-v="' + v + '" aria-pressed="' + !!on + '" ' + (extra || '') + '>' + ring(on) + esc(label) + '</button>';
@@ -408,7 +414,7 @@ async function sync() {
   try {
     const res = await post('/api/clubs/' + code + '/sync', { players: players, removed: rm, matches: pend.map(bare), deleted: del });
     if (!S.club || S.club.code !== code) return;
-    if (res.status === 404) { leaveClub(); view.cmsg = 'Ese club ya no existe. Tus datos quedaron en este teléfono.'; save(); return; }
+    if (res.status === 404) { leaveClub(); S.clubs = (S.clubs || []).filter((c) => c.code !== code); view.cmsg = 'Ese club ya no existe. Tus datos quedaron en este teléfono.'; save(); return; }
     if (!res.ok) throw new Error('http ' + res.status);
     const d = await res.json();
     // el servidor manda; se conserva lo que se anotó o se borró mientras viajaba el pedido
@@ -418,7 +424,7 @@ async function sync() {
     const mine = (S.players || []).filter((p) => !sentP[p.toLowerCase()]);
     S.players = d.players.filter((p) => rmNow.indexOf(p) < 0);
     mine.forEach(addPlayer);
-    S.club.name = d.name; S.club.rm = rmNow; S.club.del = delNow; S.club.at = Date.now(); netErr = false;
+    S.club.name = d.name; (S.clubs || []).forEach((c) => { if (c.code === code) c.name = d.name; }); S.club.rm = rmNow; S.club.del = delNow; S.club.at = Date.now(); netErr = false;
     if (extra.length || delNow.length || rmNow.length || mine.length) syncAgain = true;
     save();
   } catch (e) { netErr = true; }
@@ -428,6 +434,8 @@ function enterClub(code, name) {
   // se guarda aparte lo que había en el teléfono, para devolverlo al salir
   S.own = { players: (S.players || []).slice(), hist: (S.hist || []).map(bare) };
   S.club = { code: code, name: name, rm: [], del: [], at: 0 };
+  // se recuerda el club para poder volver con un toque
+  S.clubs = [{ code: code, name: name }].concat((S.clubs || []).filter((c) => c.code !== code)).slice(0, 5);
 }
 function leaveClub() {
   const own = S.own || { players: [], hist: [] }, ids = {};
@@ -469,7 +477,8 @@ function clubPanel() {
       '<div class="grid2"><button class="caja fluo" data-a="cfind" style="font-size:' + u(25) + '">buscar</button><button class="caja" data-a="cform" data-v="" style="font-size:' + u(25) + '">cancelar</button></div>' + msg + '</div>';
   }
   return '<div class="clubbox"><div class="b" style="font-size:' + u(27) + ';line-height:1.1">Club de amigos</div><div class="gris" style="font-size:' + us(20) + ';line-height:1.15">Un ranking compartido: todos anotan y ven lo mismo desde su teléfono.</div>' +
-    '<div class="grid2"><button class="caja fluo" data-a="cform" data-v="new" style="font-size:' + u(25) + '">crear un club</button><button class="caja" data-a="cform" data-v="join" style="font-size:' + u(25) + '">tengo un código</button></div>' + msg + '</div>';
+    '<div class="grid2"><button class="caja fluo" data-a="cform" data-v="new" style="font-size:' + u(25) + '">crear un club</button><button class="caja" data-a="cform" data-v="join" style="font-size:' + u(25) + '">tengo un código</button></div>' +
+    ((S.clubs || []).length ? '<div class="col" style="gap:' + u(4) + '"><div class="gris" style="font-size:' + us(19) + '">volver a un club:</div><div class="row" style="flex-wrap:wrap;gap:' + u(6) + ' ' + u(8) + '">' + S.clubs.map((c) => '<button class="caja chipn" data-a="cback" data-v="' + c.code + '">' + esc(c.name) + '</button>').join('') + '</div></div>' : '') + msg + '</div>';
 }
 // racha actual de victorias de cada jugador (partidas seguidas ganadas, de la última hacia atrás)
 function rachas(type) {
@@ -707,6 +716,16 @@ function render() {
   const sc = view.screen;
   app.innerHTML = sc === 'home' ? vHome() : (sc === 'setup' ? vSetup() : (sc === 'players' ? vPlayers() : (sc === 'stats' ? vStats() : VIEWS[view.type](cur()))));
   fresh = null;
+  // Al terminar de dibujarse, los palitos nuevos quedan como trazos comunes. Así nunca queda uno
+  // invisible si el teléfono no completa la animación (pasaba con el primer palito de cada cuadro).
+  clearTimeout(drawT);
+  if (drawMs) {
+    drawT = setTimeout(() => {
+      document.querySelectorAll('.draw').forEach((el) => { el.classList.remove('draw'); el.removeAttribute('style'); });
+      document.querySelectorAll('.sq.nueva').forEach((el) => { el.classList.remove('nueva'); });
+    }, drawMs + 120);
+    drawMs = 0;
+  }
   fit();
   awake();
 }
@@ -782,13 +801,20 @@ const ACT = {
     S.players = []; S.hist = [];
     view.inv = null; view.cform = null; view.cmsg = ''; save(); render(); sync();
   },
+  cback(v) {
+    const c = (S.clubs || []).filter((x) => x.code === v)[0];
+    if (!c || S.club) return;
+    enterClub(c.code, c.name);
+    S.players = []; S.hist = [];
+    view.cform = null; view.inv = null; view.cmsg = ''; save(); render(); sync();
+  },
   csync() { view.cmsg = ''; sync(); render(); },
   clv(v) { view.lv = !!v; render(); },
   cleave() { leaveClub(); view.lv = false; view.cmsg = 'Saliste del club. Lo que estaba anotado quedó en este teléfono.'; save(); render(); },
   cinvite() {
     if (!S.club) return;
     const url = location.origin + location.pathname + '?club=' + S.club.code;
-    const data = { title: 'Anotador de cartas', text: 'Sumate al club «' + S.club.name + '» en el anotador de cartas:', url: url };
+    const data = { title: 'Anotador de cartas', text: 'Sumate al club «' + S.club.name + '» en el anotador de cartas. Si ya tenés la app, entrá a ranking, tocá «tengo un código» y poné ' + S.club.code.slice(0, 4) + ' ' + S.club.code.slice(4) + '. Si no, abrí este enlace:', url: url };
     const copy = () => {
       const done = () => { copied = true; render(); setTimeout(() => { copied = false; softRender(); }, 2500); };
       try { navigator.clipboard.writeText(url).then(done).catch(() => { window.prompt('Copiá el enlace:', url); }); } catch (e) { window.prompt('Copiá el enlace:', url); }
