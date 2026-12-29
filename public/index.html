@@ -34,7 +34,7 @@ h1,h2{margin:0;font-weight:700}
 </head>
 <body>
 <style>
-#app{position:relative;width:100%;min-height:100vh;min-height:100dvh;margin:0 auto;box-sizing:border-box;padding:calc(calc(52*var(--u)) + env(safe-area-inset-top)) max(calc(22*var(--u)),env(safe-area-inset-right),calc(50% - var(--colw)/2)) calc(calc(22*var(--u)) + env(safe-area-inset-bottom)) max(calc(22*var(--u)),env(safe-area-inset-left),calc(50% - var(--colw)/2));display:flex;flex-direction:column;gap:calc(12*var(--u));box-shadow:0 0 calc(24*var(--u)) rgba(0,0,0,.25);
+#app{position:relative;width:100%;min-height:100vh;min-height:100dvh;min-height:var(--vh,100dvh);margin:0 auto;box-sizing:border-box;padding:calc(calc(52*var(--u)) + env(safe-area-inset-top)) max(calc(22*var(--u)),env(safe-area-inset-right),calc(50% - var(--colw)/2)) calc(calc(22*var(--u)) + env(safe-area-inset-bottom)) max(calc(22*var(--u)),env(safe-area-inset-left),calc(50% - var(--colw)/2));display:flex;flex-direction:column;gap:calc(12*var(--u));box-shadow:0 0 calc(24*var(--u)) rgba(0,0,0,.25);
 background-color:var(--papel);background-image:radial-gradient(circle at calc(11*var(--u)) calc(16*var(--u)),var(--aro) calc(5*var(--u)),transparent calc(6*var(--u))),linear-gradient(var(--margen),var(--margen)),linear-gradient(var(--linea) calc(1*var(--u)),transparent calc(1*var(--u))),linear-gradient(90deg,var(--linea) calc(1*var(--u)),transparent calc(1*var(--u)));background-size:calc(22*var(--u)) calc(32*var(--u)),100% calc(1*var(--u)),calc(22*var(--u)) calc(22*var(--u)),calc(22*var(--u)) calc(22*var(--u));background-repeat:repeat-x,no-repeat,repeat,repeat;background-position:calc(6*var(--u)) env(safe-area-inset-top),0 calc(calc(36*var(--u)) + env(safe-area-inset-top)),0 calc(14*var(--u)),calc(8*var(--u)) 0}
 #grano{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply;z-index:5}
 .row{display:flex;align-items:center}.col{display:flex;flex-direction:column}.grow{flex:1;min-width:0}.between{justify-content:space-between}.c{align-items:center}
@@ -924,40 +924,62 @@ function render() {
 }
 // Si la hoja no entra en el alto de la pantalla: en el truco achica los cuadraditos.
 // Si tampoco alcanza (o en cualquier otro juego), aprieta un poco los espacios y los botones.
-function fit() {
+// Alto visible de verdad, en píxeles. No se confía en 100dvh: en algunos teléfonos no coincide con lo que se ve.
+function altoVisible() { return window.innerHeight || document.documentElement.clientHeight; }
+// Cuánto le sobra al contenido respecto de la pantalla (se mide el contenido real, sin el alto mínimo de la hoja).
+function sobra() {
   const app = document.getElementById('app');
-  const over = () => document.documentElement.scrollHeight - window.innerHeight;
+  app.style.minHeight = '0px';
+  const natural = app.getBoundingClientRect().height;
+  app.style.minHeight = '';
+  return natural - altoVisible();
+}
+function fit() {
+  const app = document.getElementById('app'), root = document.documentElement;
+  root.style.setProperty('--vh', altoVisible() + 'px');
   app.classList.remove('compacto');
-  document.documentElement.style.removeProperty('--u');
+  root.style.removeProperty('--u'); root.style.removeProperty('--colw');
   const t = document.querySelector('.tcols');
   if (t) t.style.removeProperty('--tsq');
-  if (over() <= 0) return;
-  if (tourAt >= 0 || view.screen === 'setup') { shrink(); return; }
-  if (view.screen !== 'home' && view.screen !== 'game') return;
-  const first = t && t.querySelector('.sq');
-  if (first) {
-    const size = first.getBoundingClientRect().height;
-    const rows = t.querySelector('.stack').children.length > 3 ? 6 : 3;
-    t.style.setProperty('--tsq', Math.max(size * 0.72, size - over() / rows - 1) + 'px');
+  const sc = view.screen, tour = tourAt >= 0;
+  if (!tour && sc !== 'home' && sc !== 'game' && sc !== 'setup') return;
+  if (sobra() <= 0.5) return;
+  if (!tour && sc !== 'setup') {
+    const first = t && t.querySelector('.sq');
+    if (first) {
+      const size = first.getBoundingClientRect().height;
+      const rows = t.querySelector('.stack').children.length > 3 ? 6 : 3;
+      t.style.setProperty('--tsq', Math.max(size * 0.72, size - sobra() / rows - 1) + 'px');
+    }
+    if (sobra() > 0.5) app.classList.add('compacto');
   }
-  if (over() > 0) app.classList.add('compacto');
   shrink();
 }
 // Si aun así no entra en una pantalla, se achica todo parejo (hasta un 28 %) para no tener que deslizar.
+// El ancho de la hoja no cambia: el contenido sigue ocupando la pantalla de lado a lado.
 function shrink() {
-  const root = document.documentElement, over = () => root.scrollHeight - window.innerHeight;
-  if (over() <= 0) return;
-  const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden;width:calc(1000*var(--u))';
-  document.body.appendChild(probe); const base = probe.getBoundingClientRect().width / 1000; probe.remove();
+  const root = document.documentElement;
+  let s = sobra();
+  if (s <= 0) return;
+  const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;height:0;width:calc(1000*var(--u))';
+  document.body.appendChild(probe); const base = probe.getBoundingClientRect().width / 1000;
+  probe.style.width = 'var(--colw)'; const colw = probe.getBoundingClientRect().width; probe.remove();
   if (!base) return;
+  if (colw) root.style.setProperty('--colw', colw + 'px');
   let k = 1;
-  for (let i = 0; i < 5 && over() > 0 && k > 0.72; i++) {
-    k = Math.max(0.72, k * Math.min(0.985, window.innerHeight / root.scrollHeight));
+  for (let i = 0; i < 6 && s > 0 && k > 0.72; i++) {
+    const H = altoVisible();
+    k = Math.max(0.72, k * Math.min(0.99, H / (H + s)));
     root.style.setProperty('--u', (base * k).toFixed(4) + 'px');
+    s = sobra();
   }
 }
 let fitT = 0;
-window.addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(fit, 80); });
+const refit = () => { clearTimeout(fitT); fitT = setTimeout(() => { const a = document.activeElement; if (a && a.tagName === 'INPUT') return; fit(); }, 80); };
+window.addEventListener('resize', refit);
+window.addEventListener('orientationchange', refit);
+window.addEventListener('pageshow', refit);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refit(); });
 try { document.fonts.ready.then(fit); } catch (e) {}
 
 // ---------- acciones ----------
