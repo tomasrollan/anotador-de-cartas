@@ -126,6 +126,8 @@ html[data-tema="pizarron"] #app{background-image:none}
 /* cuando la hoja no entra en el alto: menos aire entre bloques y botones algo más bajos */
 #app.compacto{gap:calc(7*var(--u));padding-top:calc(calc(44*var(--u)) + env(safe-area-inset-top))}
 .compacto .lay,.compacto .board,.compacto .ctl{gap:calc(7*var(--u))}
+.caja.wsp{background:#1DA851;border-color:#128C4A;color:#fff;box-shadow:0 calc(2*var(--u)) calc(4*var(--u)) rgba(0,0,0,.18)}
+html[data-tema="pizarron"] .caja.wsp{background:#fff;border-color:#fff;color:#128C4A}
 .compacto .caja.fluo{height:calc(50*var(--u))!important;min-height:0}
 .compacto .amts .pick{height:calc(44*var(--u))}
 .compacto .tabla>div:not(.h):not(.sum){height:calc(27*var(--u));line-height:calc(27*var(--u))}
@@ -716,7 +718,7 @@ function vHome() {
     '<div class="grid2"><button class="caja" data-a="go" data-v="players" style="font-size:' + u(25) + '">jugadores</button><button class="caja" data-a="go" data-v="clubs" style="font-size:' + u(25) + '">clubes</button></div>' +
     '<div class="row between" style="gap:' + u(10) + ';flex-wrap:wrap"><div class="row" style="gap:' + u(10) + '"><span class="gris" style="font-size:' + us(21) + '">escribir en</span>' + pick('hoja', tema() === 'hoja', 'tema', 'hoja', 'style="font-size:' + u(24) + '"') + pick('pizarrón', tema() === 'pizarron', 'tema', 'pizarron', 'style="font-size:' + u(24) + '"') + '</div>' +
     '<div class="row" style="gap:' + u(8) + '">' + (installEvt && !standalone() ? '<button class="caja" data-a="install" style="font-size:' + u(23) + ';min-height:' + u(44) + '">instalar</button>' : '') +
-    '<button class="caja" data-a="share" style="font-size:' + u(23) + ';min-height:' + u(44) + '">' + (copied === 'app' ? '¡enlace copiado!' : 'compartir') + '</button></div></div>' +
+    '<button class="caja wsp" data-a="share" style="font-size:' + u(23) + ';min-height:' + u(44) + '">' + (copied === 'app' ? '¡enlace copiado!' : 'compartir') + '</button></div></div>' +
     (hint ? '<div class="aviso">' + hint + '</div>' : '');
 }
 // Truco: primero cuántos juegan (2, 4 o 6) y después quién va en cada equipo.
