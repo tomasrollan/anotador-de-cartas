@@ -906,7 +906,7 @@ function render() {
   if (view.screen === 'game' && !cur()) view = { screen: 'home', type: null };
   if (view.screen === 'setup' && !setup) view = { screen: 'home', type: null };
   const sc = view.screen;
-  if (tourAt >= 0) { app.classList.remove('compacto'); app.innerHTML = vTour(); return; }
+  if (tourAt >= 0) { app.classList.remove('compacto'); app.innerHTML = vTour(); fit(); return; }
   app.innerHTML = (sc === 'help' ? '' : '<button class="ayuda" data-a="help" aria-label="Ayuda: cómo funciona">?</button>') + (sc === 'help' ? vHelp() : sc === 'home' ? vHome() : (sc === 'setup' ? vSetup() : (sc === 'players' ? vPlayers() : (sc === 'stats' ? vStats() : (sc === 'clubs' ? vClubs() : VIEWS[view.type](cur()))))));
   fresh = null;
   // Al terminar de dibujarse, los palitos nuevos quedan como trazos comunes. Así nunca queda uno
@@ -928,9 +928,12 @@ function fit() {
   const app = document.getElementById('app');
   const over = () => document.documentElement.scrollHeight - window.innerHeight;
   app.classList.remove('compacto');
+  document.documentElement.style.removeProperty('--u');
   const t = document.querySelector('.tcols');
   if (t) t.style.removeProperty('--tsq');
-  if ((view.screen !== 'home' && view.screen !== 'game') || over() <= 0) return;
+  if (over() <= 0) return;
+  if (tourAt >= 0 || view.screen === 'setup') { shrink(); return; }
+  if (view.screen !== 'home' && view.screen !== 'game') return;
   const first = t && t.querySelector('.sq');
   if (first) {
     const size = first.getBoundingClientRect().height;
@@ -938,6 +941,20 @@ function fit() {
     t.style.setProperty('--tsq', Math.max(size * 0.72, size - over() / rows - 1) + 'px');
   }
   if (over() > 0) app.classList.add('compacto');
+  shrink();
+}
+// Si aun así no entra en una pantalla, se achica todo parejo (hasta un 28 %) para no tener que deslizar.
+function shrink() {
+  const root = document.documentElement, over = () => root.scrollHeight - window.innerHeight;
+  if (over() <= 0) return;
+  const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden;width:calc(1000*var(--u))';
+  document.body.appendChild(probe); const base = probe.getBoundingClientRect().width / 1000; probe.remove();
+  if (!base) return;
+  let k = 1;
+  for (let i = 0; i < 5 && over() > 0 && k > 0.72; i++) {
+    k = Math.max(0.72, k * Math.min(0.985, window.innerHeight / root.scrollHeight));
+    root.style.setProperty('--u', (base * k).toFixed(4) + 'px');
+  }
 }
 let fitT = 0;
 window.addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(fit, 80); });
