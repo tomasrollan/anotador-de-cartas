@@ -1,6 +1,6 @@
 // API del club de amigos: jugadores e historial compartidos entre teléfonos.
 // No hay cuentas: el código del club es la llave. El que lo tiene puede ver y anotar.
-const TYPES = ['truco', 'escoba', 'estratega', 'chinchon', 'chancho'];
+const TYPES = ['truco', 'escoba', 'estratega', 'chinchon', 'chancho', 'pedro'];
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin 0, O, 1 ni I, para dictarlo sin errores
 const CODE = /^[A-HJ-NP-Z2-9]{8}$/;
 const MAX_BODY = 120000, MAX_MATCHES = 3000, MAX_PLAYERS = 80, CLUBS_PER_DAY = 10;

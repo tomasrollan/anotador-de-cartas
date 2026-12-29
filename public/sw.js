@@ -1,6 +1,6 @@
 // Guarda la app en el teléfono para que funcione sin conexión.
 // Al publicar una versión nueva, cambiá el número de VERSION.
-const VERSION = 'anotador-v22';
+const VERSION = 'anotador-v23';
 const FILES = ['./', 'caveat.woff2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png', 'icon-180.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

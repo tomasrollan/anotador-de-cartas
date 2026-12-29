@@ -199,6 +199,7 @@ const TYPES = {
   escoba:    { name: 'Escoba de 15', desc: 'cartas, oros, siete y setenta', tag: 'puntos', counts: [2, 3, 4, 5, 6], n: 4, goals: [15, 21], goal: 21, goalLabel: 'Se juega a' },
   estratega: { name: 'Estratega', desc: 'por rondas: pedís y cumplís', tag: 'manos pedidas', counts: [3, 4, 5, 6, 7], n: 4, goals: [5, 7, 10], goal: 7, goalLabel: 'Cartas en la última ronda' },
   chinchon:  { name: 'Chinchón', desc: 'suma en contra, afuera al llegar', tag: 'puntos', counts: [2, 3, 4, 5, 6], n: 4, goals: [50, 100], goal: 100, goalLabel: 'Afuera a' },
+  pedro:     { name: 'Pedro', desc: 'gana el que menos suma', tag: 'puntos', counts: [2, 3, 4, 5, 6, 7, 8], n: 4, goals: [50, 100], goal: 100, goalLabel: 'Pierde el que llega a' },
   chancho:   { name: 'Chancho', desc: 'el que pierde suma una letra', tag: 'letras', counts: [3, 4, 5, 6, 7, 8], n: 5 },
   palitos:   { name: 'Palitos libres', desc: 'rayitas de a cinco para lo que sea', tag: 'palitos', counts: [2, 3, 4, 5, 6], n: 2 }
 };
@@ -207,6 +208,7 @@ const ICONS = {
   escoba: '15',
   estratega: '<svg viewBox="0 0 50 50" aria-hidden="true"><path d="M6 14h38M6 26h38M6 38h38M18 6v38M32 6v38"/></svg>',
   chinchon: '100',
+  pedro: '−10',
   chancho: 'Ch',
   palitos: '<svg viewBox="0 0 50 50" aria-hidden="true"><path d="M10 9C11 20 9 31 10 42M19 8C20 20 18 30 19 42M28 9C29 20 27 31 28 41M37 8C38 19 36 31 37 42M4 34C17 27 31 20 46 15"/></svg>'
 };
@@ -269,6 +271,7 @@ function isOver(g) {
   if (g.type === 'escoba') return Math.max.apply(null, g.log.map(last)) >= g.goal;
   if (g.type === 'estratega') return g.done.length >= g.goal;
   if (g.type === 'chinchon') return g.log.map(last).filter((t) => t < g.goal).length <= 1;
+  if (g.type === 'pedro') return Math.max.apply(null, g.log.map(last)) >= g.goal;
   if (g.type === 'chancho') return g.letters.filter((k) => k < WORD.length).length <= 1;
   return false;
 }
@@ -335,6 +338,7 @@ function newGame(type, names, goal) {
   if (type === 'escoba') Object.assign(g, { log: names.map(() => [0]), picks: { cartas: null, oros: null, siete: null, setenta: null }, esc: z() });
   if (type === 'estratega') Object.assign(g, { done: [], bids: z(), won: z(), phase: 'pide' });
   if (type === 'chinchon') Object.assign(g, { log: names.map(() => [0]), entry: names.map(() => '') });
+  if (type === 'pedro') Object.assign(g, { log: names.map(() => [0]), entry: names.map(() => ''), ped: null });
   if (type === 'chancho') Object.assign(g, { letters: z() });
   if (type === 'palitos') Object.assign(g, { scores: z() });
   return g;
@@ -407,6 +411,7 @@ function result(g) {
   else if (g.type === 'escoba') { scores = g.log.map(last); const b = Math.max.apply(null, scores); win = scores.map((s, i) => (s === b ? i : -1)).filter((i) => i >= 0); if (g.seats) people = [[g.seats[0], g.seats[2]], [g.seats[1], g.seats[3]]]; }
   else if (g.type === 'estratega') { scores = g.names.map((_, i) => sum(g.done.map((d) => ePts(d.b[i], d.w[i])))); const b = Math.max.apply(null, scores); win = scores.map((s, i) => (s === b ? i : -1)).filter((i) => i >= 0); }
   else if (g.type === 'chinchon') { scores = g.log.map(last); win = scores.map((s, i) => (s < g.goal ? i : -1)).filter((i) => i >= 0); }
+  else if (g.type === 'pedro') { scores = g.log.map(last); const b = Math.min.apply(null, scores); win = scores.map((s, i) => (s === b ? i : -1)).filter((i) => i >= 0); }
   else if (g.type === 'chancho') { scores = g.letters.map((k) => WORD.slice(0, k) || 'limpio'); win = g.letters.map((k, i) => (k < WORD.length ? i : -1)).filter((i) => i >= 0); }
   return { sides: sides, scores: scores, win: win, people: people.map((l) => l.filter((n) => n && !esDefault(n))) };
 }
@@ -653,11 +658,12 @@ function vStats() {
 // ---------- presentación de la primera vez y ayuda ----------
 const HELP = [
   { k: 'inicio', t: 'Lo básico', li: ['Elegí un juego, cargá quiénes juegan y tocá «repartir y anotar».', 'Todo se guarda solo. Si cerrás la app, la partida sigue donde la dejaste y aparece como «en curso».', '«deshacer» vuelve atrás la última anotación, todas las veces que haga falta.', '«partida nueva» empieza de cero; si hay una partida empezada, primero pregunta.', 'Mientras se juega, la pantalla no se apaga.'] },
-  { k: 'reparte', t: 'Quién reparte', li: ['La tira roja con el mazo dice a quién le toca repartir, y un mazo chiquito marca su nombre en el tablero.', 'En escoba, estratega, chinchón y chancho pasa solo al cerrar cada mano.', 'En el truco, tocá la tira al terminar cada mano para pasar el mazo.', 'Si arrancó mal, tocá la tira hasta llegar al que corresponde.'] },
+  { k: 'reparte', t: 'Quién reparte', li: ['La tira roja con el mazo dice a quién le toca repartir, y un mazo chiquito marca su nombre en el tablero.', 'En escoba, estratega, chinchón, Pedro y chancho pasa solo al cerrar cada mano.', 'En el truco, tocá la tira al terminar cada mano para pasar el mazo.', 'Si arrancó mal, tocá la tira hasta llegar al que corresponde.'] },
   { k: 'truco', t: 'Truco', li: ['Al armar, elegí si son 2, 4 o 6 y anotá quién va en cada equipo.', 'Para sumar, tocá el lado del equipo. Suma 1; para otro valor, elegí antes el número.', '«falta envido»: en las malas vale la partida; en las buenas, lo que le falta al que va ganando.', '«pica pica»: los puntos se juntan aparte y al cerrar se suma la diferencia (o todo, si elegís «sin»).', 'Se juega a 15, o a 30 con malas y buenas.'] },
   { k: 'escoba', t: 'Escoba de 15', li: ['En cada mano, tocá quién se lleva cada punto: cartas, oros, siete de oro y setenta.', 'Escobas: cada toque suma una. Para corregir, tocá «restar».', '«cerrar la mano y sumar» pasa los puntos a la columna de cada uno.', 'Con cuatro jugadores se puede jugar «en parejas».'] },
   { k: 'estratega', t: 'Estratega', li: ['Paso 1: cada uno dice cuántas manos pide. Paso 2: se anota cuántas hizo.', 'El que cumple suma 10 más las manos que hizo; el que no cumple, solo las manos que hizo.', 'No deja cerrar la ronda si las manos hechas no suman las cartas repartidas.'] },
   { k: 'chinchon', t: 'Chinchón', li: ['Al terminar cada mano, escribí con cuánto quedó cada uno. «−10» es para el que cortó.', 'La tecla «siguiente» del teclado pasa al próximo jugador.', 'El que llega al tope queda afuera; gana el último que queda.'] },
+  { k: 'pedro', t: 'Pedro', li: ['Al terminar cada mano, escribí cuánto suman las cartas que le quedaron a cada uno.', 'Tocá «Pedro» en el que lo cantó: se le restan 10. Si se quedó con un as, por ejemplo, anota −9.', 'Se puede quedar en negativo.', 'Cuando alguien llega al tope, ese pierde y gana el que menos puntos tiene.', 'El mazo pasa solo al cerrar cada mano.'] },
   { k: 'chancho', t: 'Chancho', li: ['Tocá «perdió» en el que pierde la mano: suma una letra.', 'El que completa CHANCHO queda afuera; gana el último que queda.'] },
   { k: 'palitos', t: 'Palitos libres', li: ['Para anotar cualquier cosa con rayitas de a cinco, sin reglas ni final.'] },
   { k: 'jugadores', t: 'Jugadores', li: ['Es la lista de nombres para elegir al armar una partida, sin tener que escribirlos.', 'Los nombres nuevos que escribas en una partida se agregan solos.', 'Cada club tiene su propia lista.'] },
@@ -665,7 +671,7 @@ const HELP = [
   { k: 'app', t: 'Instalar, sin conexión y copias', li: ['Funciona sin conexión; lo del club sube cuando vuelve la señal.', 'Se actualiza sola al abrirla.', 'Para tenerla como app, usá «instalar» o el menú del navegador, «Agregar a inicio».', '«escribir en» cambia entre hoja y pizarrón.', 'Dentro de cada club, «guardar copia» baja un archivo de respaldo y «cargar copia» lo suma.'] }
 ];
 const TOUR = [
-  { t: '¡Bienvenido!', p: 'Un cuaderno para anotar el truco, la escoba, el estratega, el chinchón y el chancho. Elegí un juego, cargá quiénes juegan y listo.', art: () => '<svg class="sq" style="width:' + u(104) + ';height:' + u(104) + '" viewBox="0 0 50 50" aria-hidden="true">' + SQ.map((d) => '<path d="' + d + '"/>').join('') + '</svg>' },
+  { t: '¡Bienvenido!', p: 'Un cuaderno para anotar el truco, la escoba, el estratega, el chinchón, el Pedro y el chancho. Elegí un juego, cargá quiénes juegan y listo.', art: () => '<svg class="sq" style="width:' + u(104) + ';height:' + u(104) + '" viewBox="0 0 50 50" aria-hidden="true">' + SQ.map((d) => '<path d="' + d + '"/>').join('') + '</svg>' },
   { t: 'Anotar es tocar', p: 'En el truco tocás el lado que suma. En los demás juegos cerrás cada mano con un botón. «deshacer» vuelve atrás, todo se guarda solo y la tira roja avisa quién reparte.', art: () => '<span class="tbig">' + MAZO + '</span>' },
   { t: 'El ranking', p: 'Cada partida que termina se guarda con su ganador. Vas a ver quién va primero, cuántas ganó cada uno y quién viene de racha.', art: () => '<svg class="corona" style="width:' + u(132) + ';height:' + u(76) + '" viewBox="0 0 60 34" aria-hidden="true"><path d="M7 30L4 9l14 11L30 3l12 17L56 9l-3 21Z"/></svg>' },
   { t: 'Clubes de amigos', p: 'Creá un club y pasá el código: todos anotan y ven el mismo ranking desde su teléfono. Podés estar en varios a la vez.', art: () => '<span class="row" style="gap:' + u(10) + '">' + ['B', 'Q', 'F'].map((l, i) => '<span style="transform:rotate(' + (i - 1) * 7 + 'deg)">' + badge(l, CLUBC[i], 72) + '</span>').join('') + '</span>' },
@@ -860,6 +866,18 @@ function vChinchon(g) {
     '<div class="lay"><div class="board"><div class="cols" style="grid-template-columns:repeat(' + n + ',minmax(0,1fr))">' + cols + '</div></div><div class="ctl">' + ctl + '</div></div>';
 }
 
+function vPedro(g) {
+  const n = g.names.length, totals = g.log.map(last), over = isOver(g);
+  const lo = Math.min.apply(null, totals), hi = Math.max.apply(null, totals), jugado = g.log[0].length > 1;
+  const cols = g.names.map((nm, i) => { const bad = totals[i] >= g.goal; return '<div class="pcol"><div class="pname"' + (bad ? ' style="color:var(--red)"' : '') + '>' + mazoSi(g, i) + esc(n > 3 ? corto(nm) : nm) + '</div>' + g.log[i].slice(1, -1).slice(-3).map((v) => '<div class="old">' + String(v).replace('-', '−') + '</div>').join('') + '<div class="tot"' + (bad ? ' style="color:var(--red)"' : '') + '>' + String(totals[i]).replace('-', '−') + '</div><div class="b ' + (bad ? 'red' : 'gris') + '" style="min-height:' + u(26) + ';font-size:' + us(19) + '">' + (bad ? 'llegó a ' + g.goal : (jugado && totals[i] === lo && lo !== hi ? 'va ganando' : '')) + '</div></div>'; }).join('');
+  const rows = g.names.map((nm, i) => { const on = g.ped === i; return '<div class="row between" style="gap:' + u(8) + '"><label for="pts' + i + '" class="b nw grow" style="font-size:' + u(27) + ';overflow:hidden;text-overflow:ellipsis">' + esc(nm) + '</label><button class="caja' + (on ? ' fluo' : '') + '" data-a="pedro" data-v="' + i + '" aria-pressed="' + on + '" style="font-size:' + u(22) + ';min-height:' + u(46) + ';padding:0 ' + u(10) + '" aria-label="' + esc(nm) + ' cantó Pedro, menos diez">' + (on ? 'Pedro −10' : 'Pedro') + '</button><input class="numin" id="pts' + i + '" data-f="entry" data-i="' + i + '" value="' + esc(g.entry[i]) + '" inputmode="numeric" enterkeyhint="' + (i < n - 1 ? 'next' : 'done') + '" placeholder="0" autocomplete="off" maxlength="3"></div>'; }).join('');
+  const gan = g.names.filter((_, i) => totals[i] === lo), per = g.names.filter((_, i) => totals[i] >= g.goal);
+  const ctl = over ? fin(g, (gan.length > 1 ? 'Empate: ' : 'Partida para ') + gan.join(' y '), 'con ' + String(lo).replace('-', '−') + ' · ' + (per.length > 1 ? 'pierden ' : 'pierde ') + per.join(' y ')) :
+    '<div class="linea"><h2 style="font-size:' + u(28) + '">¿Cuánto suman sus cartas?</h2><div class="gris" style="font-size:' + us(19) + ';line-height:1.15">tocá «Pedro» en el que lo cantó: se le restan 10</div></div><div class="col" style="gap:' + u(6) + '">' + rows + '</div><div class="spacer"></div><button class="caja fluo" data-a="cclose" style="height:' + u(60) + ';font-size:' + u(32) + '">cerrar la mano y sumar</button>' + foot(g);
+  return head('Pedro', 'pierde el que llega a ' + g.goal, over ? '¡terminó!' : 'mano ' + g.log[0].length, over ? '' : g) +
+    '<div class="lay"><div class="board"><div class="cols" style="grid-template-columns:repeat(' + n + ',minmax(0,1fr))">' + cols + '</div></div><div class="ctl">' + ctl + '</div></div>';
+}
+
 function vChancho(g) {
   const L = WORD.length, over = isOver(g);
   const rows = g.names.map((nm, i) => {
@@ -882,7 +900,7 @@ function vPalitos(g) {
   return head('Palitos libres', 'rayitas de a cinco', '') + '<div class="duo" style="gap:' + u(10) + ' ' + u(30) + '">' + rows + '</div><div class="spacer"></div>' + foot(g);
 }
 
-const VIEWS = { truco: vTruco, escoba: vEscoba, estratega: vEstratega, chinchon: vChinchon, chancho: vChancho, palitos: vPalitos };
+const VIEWS = { truco: vTruco, escoba: vEscoba, estratega: vEstratega, chinchon: vChinchon, pedro: vPedro, chancho: vChancho, palitos: vPalitos };
 function render() {
   const app = document.getElementById('app');
   if (view.screen === 'game' && !cur()) view = { screen: 'home', type: null };
@@ -1152,7 +1170,7 @@ const ACT = {
   // comparte el enlace de la app: abre el menú de compartir del teléfono o, si no hay, copia el enlace
   share() {
     const url = location.origin + location.pathname;
-    const data = { title: 'Anotador de cartas', text: 'Para anotar el truco, la escoba, el estratega, el chinchón y el chancho:', url: url };
+    const data = { title: 'Anotador de cartas', text: 'Para anotar el truco, la escoba, el estratega, el chinchón, el Pedro y el chancho:', url: url };
     if (navigator.share) navigator.share(data).catch((e) => { if (!e || e.name !== 'AbortError') copyText(url, 'app'); });
     else copyText(url, 'app');
   },
@@ -1210,8 +1228,17 @@ const ACT = {
   },
   // chinchón
   cten(v) { tweak((g) => { g.entry[+v] = '-10'; }); },
+  pedro(v) { tweak((g) => { g.ped = g.ped === +v ? null : +v; }); },
   cclose() {
     mut((g) => {
+      if (g.type === 'pedro') {
+        // cada uno suma lo que le quedó en la mano; al que cantó Pedro se le restan 10
+        if (g.ped === null && g.entry.every((e) => String(e).trim() === '')) return false;
+        if (isOver(g)) return false;
+        const pts = g.entry.map((e, i) => Math.abs(parseInt(e, 10) || 0) + (g.ped === i ? -10 : 0));
+        g.log = g.log.map((l, i) => l.concat([last(l) + pts[i]]));
+        g.entry = g.names.map(() => ''); g.ped = null; passDeal(g); buzz(); return;
+      }
       const add = g.entry.map((e) => parseInt(e, 10) || 0);
       if (g.entry.every((e) => String(e).trim() === '')) return false;
       g.log = g.log.map((l, i) => l.concat([last(l) + (last(l) >= g.goal ? 0 : add[i])]));
